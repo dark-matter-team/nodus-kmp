@@ -31,3 +31,6 @@ data object SettingsRoute
 
 @Serializable
 data object MainRoute
+
+@Serializable
+data class RoadmapRoute(val roadmapId: String)
