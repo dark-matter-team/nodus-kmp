@@ -36,10 +36,11 @@ fun nodeJson(
     parentNodeId: String? = null,
     status: String = "Available",
     checklist: String = "[]",
+    resources: String = "[]",
 ) = """
     {"id":"$id","parentNodeId":${parentNodeId?.let { "\"$it\"" } ?: "null"},
      "title":"Node $id","description":"About $id","category":"Theory","estimatedMinutes":120,
-     "status":"$status","positionX":0,"positionY":150.5,"checklist":$checklist}
+     "status":"$status","positionX":0,"positionY":150.5,"checklist":$checklist,"resources":$resources}
 """.trimIndent()
 
 fun roadmapJson(id: String, nodes: String) = """
