@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,7 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.NodusColors
 
@@ -51,6 +54,16 @@ fun RoadmapScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var selectedNodeId by rememberSaveable(roadmapId) { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Помилки відміток і завершення (400/403 з текстом бекенда) та вітання із завершеним деревом
+    val message = (state as? RoadmapUiState.Content)?.message
+    LaunchedEffect(message) {
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.onMessageShown()
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         NebulaBackground()
@@ -68,7 +81,9 @@ fun RoadmapScreen(
                 Text("This tree has no nodes yet", color = NodusColors.TreeLabel, modifier = Modifier.align(Alignment.Center))
             } else {
                 TreeWithSheet(
-                    roadmap = s.roadmap,
+                    state = s,
+                    onToggleItem = viewModel::toggleItem,
+                    onComplete = viewModel::completeNode,
                     selectedNodeId = selectedNodeId,
                     onSelect = { selectedNodeId = it },
                     wide = maxWidth >= WideLayout,
@@ -89,17 +104,32 @@ fun RoadmapScreen(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
 }
 
 @Composable
 private fun TreeWithSheet(
-    roadmap: RoadmapFullDto,
+    state: RoadmapUiState.Content,
+    onToggleItem: (String) -> Unit,
+    onComplete: (String) -> Unit,
     selectedNodeId: String?,
     onSelect: (String?) -> Unit,
     wide: Boolean,
 ) {
+    val roadmap = state.roadmap
     val selectedNode = roadmap.nodes.firstOrNull { it.id == selectedNodeId }
+    val sheet: @Composable (Modifier, (() -> Unit)?) -> Unit = { sheetModifier, onClose ->
+        NodeSheet(
+            node = selectedNode,
+            onClose = onClose,
+            onToggleItem = onToggleItem,
+            onComplete = onComplete,
+            pendingItemIds = state.pendingItemIds,
+            completing = state.completingNodeId != null,
+            modifier = sheetModifier,
+        )
+    }
     val canvas: @Composable (Modifier) -> Unit = { canvasModifier ->
         TreeCanvas(
             nodes = roadmap.nodes,
@@ -112,24 +142,19 @@ private fun TreeWithSheet(
     if (wide) {
         Row(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             canvas(Modifier.weight(1f))
-            NodeSheet(
-                node = selectedNode,
-                onClose = null,
-                modifier = Modifier
+            sheet(
+                Modifier
                     .width(SidePanelWidth)
                     .fillMaxHeight()
                     .padding(start = 8.dp, end = 16.dp, top = HeaderHeight, bottom = 16.dp),
+                null,
             )
         }
     } else {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f)) { canvas(Modifier) }
             if (selectedNode != null) {
-                NodeSheet(
-                    node = selectedNode,
-                    onClose = { onSelect(null) },
-                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.5f).padding(12.dp),
-                )
+                sheet(Modifier.fillMaxWidth().fillMaxHeight(0.5f).padding(12.dp)) { onSelect(null) }
             }
         }
     }

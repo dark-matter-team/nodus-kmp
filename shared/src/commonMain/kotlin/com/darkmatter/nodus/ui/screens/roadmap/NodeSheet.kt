@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -36,6 +37,8 @@ import com.darkmatter.nodus.data.model.NodeDto
 import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.ui.screens.goallab.GlassCard
+import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
+import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 
 // Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
@@ -52,12 +55,17 @@ private val CheckboxShape = RoundedCornerShape(8.dp)
 /**
  * Картка вибраного вузла: назва, категорія, час, опис, чеклист і ресурси.
  * [node] null: вузол не вибрано (на десктопі панель стоїть завжди й показує підказку).
- * [onClose] null: кнопки закриття немає.
+ * [onClose] null: кнопки закриття немає. Пункти відмічаються лише на доступному вузлі;
+ * [pendingItemIds] ще йдуть на бекенд, [completing]: вузол зараз завершується.
  */
 @Composable
 internal fun NodeSheet(
     node: NodeDto?,
     onClose: (() -> Unit)?,
+    onToggleItem: (itemId: String) -> Unit,
+    onComplete: (nodeId: String) -> Unit,
+    pendingItemIds: Set<String>,
+    completing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     GlassCard(modifier) {
@@ -85,16 +93,28 @@ internal fun NodeSheet(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             } else {
-                NodeDetails(node)
+                NodeDetails(node, onToggleItem, pendingItemIds, Modifier.weight(1f, fill = false))
+                if (node.status == NodeStatus.Available) {
+                    CompleteButton(
+                        enabled = node.canComplete() && pendingItemIds.isEmpty() && !completing,
+                        hint = if (node.canComplete()) null else "Tick every step to complete this node",
+                        onClick = { onComplete(node.id) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun NodeDetails(node: NodeDto) {
+private fun NodeDetails(
+    node: NodeDto,
+    onToggleItem: (String) -> Unit,
+    pendingItemIds: Set<String>,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(node.title, style = goalLabTextStyle(PanelTitle, 22.sp, FontWeight.Medium))
@@ -109,7 +129,13 @@ private fun NodeDetails(node: NodeDto) {
         val items = node.checklist.sortedBy { it.sortOrder }
         if (items.isNotEmpty()) {
             SectionTitle("Checklist")
-            items.forEach { ChecklistRow(it) }
+            val editable = node.canEditChecklist()
+            items.forEach { item ->
+                ChecklistRow(
+                    item = item,
+                    onClick = if (editable && item.id !in pendingItemIds) ({ onToggleItem(item.id) }) else null,
+                )
+            }
         }
         if (node.resources.isNotEmpty()) {
             SectionTitle("Resources")
@@ -134,15 +160,42 @@ private fun Chip(text: String) {
     )
 }
 
+/** Рядок чеклиста; [onClick] null: рядок лише для читання (вузол не доступний або відмітка ще йде). */
 @Composable
-private fun ChecklistRow(item: ChecklistItemDto) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CheckboxShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         ChecklistBox(item.isCompleted)
         Text(
             text = item.title,
             style = goalLabTextStyle(if (item.isCompleted) PanelMuted else PanelText, 15.sp, FontWeight.Medium).copy(
                 textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
             ),
+        )
+    }
+}
+
+/** Кнопка COMPLETE NODE з макета "Focus & Tracker": світла пігулка на всю ширину. */
+@Composable
+private fun CompleteButton(enabled: Boolean, hint: String?, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (hint != null) Text(hint, style = goalLabTextStyle(PanelMuted, 13.sp, FontWeight.Medium))
+        PillButton(
+            text = "COMPLETE NODE",
+            fill = SolidColor(GoalLabPalette.Dark.pillFill),
+            textColor = GoalLabPalette.Dark.pillText,
+            enabled = enabled,
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            height = 40.dp,
+            fontSize = 16.sp,
         )
     }
 }
