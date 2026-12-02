@@ -2,12 +2,15 @@ package com.darkmatter.nodus.ui.screens.roadmap
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,10 +28,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.NodusColors
 
-/** Дерево цілі на полотні. Тап по вузлу виділяє його; картка вузла відкриватиметься в KNU-47. */
+// Від цієї ширини картка вузла стоїть праворуч від полотна, як панель у десктопному макеті
+private val WideLayout = 840.dp
+private val SidePanelWidth = 380.dp
+// Місце під шапку з кнопкою Back, щоб бічна панель під неї не заходила
+private val HeaderHeight = 56.dp
+
+/**
+ * Дерево цілі на полотні з карткою вибраного вузла. На телефоні картка з'являється під
+ * деревом після тапу по зірці, на десктопі панель праворуч є завжди.
+ */
 @Composable
 fun RoadmapScreen(
     roadmapId: String,
@@ -39,7 +52,7 @@ fun RoadmapScreen(
     val state by viewModel.uiState.collectAsState()
     var selectedNodeId by rememberSaveable(roadmapId) { mutableStateOf<String?>(null) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         NebulaBackground()
         when (val s = state) {
             is RoadmapUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -54,12 +67,11 @@ fun RoadmapScreen(
             is RoadmapUiState.Content -> if (s.roadmap.nodes.isEmpty()) {
                 Text("This tree has no nodes yet", color = NodusColors.TreeLabel, modifier = Modifier.align(Alignment.Center))
             } else {
-                TreeCanvas(
-                    nodes = s.roadmap.nodes,
-                    fitKey = s.roadmap.id,
+                TreeWithSheet(
+                    roadmap = s.roadmap,
                     selectedNodeId = selectedNodeId,
-                    onNodeClick = { node -> selectedNodeId = node.id },
-                    modifier = Modifier.safeDrawingPadding(),
+                    onSelect = { selectedNodeId = it },
+                    wide = maxWidth >= WideLayout,
                 )
             }
         }
@@ -76,6 +88,49 @@ fun RoadmapScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun TreeWithSheet(
+    roadmap: RoadmapFullDto,
+    selectedNodeId: String?,
+    onSelect: (String?) -> Unit,
+    wide: Boolean,
+) {
+    val selectedNode = roadmap.nodes.firstOrNull { it.id == selectedNodeId }
+    val canvas: @Composable (Modifier) -> Unit = { canvasModifier ->
+        TreeCanvas(
+            nodes = roadmap.nodes,
+            fitKey = roadmap.id,
+            selectedNodeId = selectedNode?.id,
+            onNodeClick = { node -> onSelect(node?.id) },
+            modifier = canvasModifier,
+        )
+    }
+    if (wide) {
+        Row(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            canvas(Modifier.weight(1f))
+            NodeSheet(
+                node = selectedNode,
+                onClose = null,
+                modifier = Modifier
+                    .width(SidePanelWidth)
+                    .fillMaxHeight()
+                    .padding(start = 8.dp, end = 16.dp, top = HeaderHeight, bottom = 16.dp),
+            )
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            Box(Modifier.weight(1f)) { canvas(Modifier) }
+            if (selectedNode != null) {
+                NodeSheet(
+                    node = selectedNode,
+                    onClose = { onSelect(null) },
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.5f).padding(12.dp),
+                )
+            }
         }
     }
 }
