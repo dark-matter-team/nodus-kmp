@@ -11,22 +11,24 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.data.model.NodeStatus
-import com.darkmatter.nodus.data.model.RoadmapFullDto
+import com.darkmatter.nodus.ui.theme.NebulaBackground
+import com.darkmatter.nodus.ui.theme.NodusColors
 
-/** Дерево цілі. Вміст (полотно з вузлами) з'являється в KNU-43; тут шапка й стани завантаження. */
+/** Дерево цілі на полотні. Тап по вузлу виділяє його; картка вузла відкриватиметься в KNU-47. */
 @Composable
 fun RoadmapScreen(
     roadmapId: String,
@@ -35,47 +37,45 @@ fun RoadmapScreen(
     viewModel: RoadmapViewModel = viewModel(key = roadmapId) { RoadmapViewModel(roadmapId) },
 ) {
     val state by viewModel.uiState.collectAsState()
+    var selectedNodeId by rememberSaveable(roadmapId) { mutableStateOf<String?>(null) }
 
-    Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = modifier.fillMaxSize()) {
+        NebulaBackground()
+        when (val s = state) {
+            is RoadmapUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            is RoadmapUiState.Error -> Column(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text(
-                    text = (state as? RoadmapUiState.Content)?.roadmap?.title.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Text(s.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                Button(onClick = viewModel::retry) { Text("Retry") }
+            }
+            is RoadmapUiState.Content -> if (s.roadmap.nodes.isEmpty()) {
+                Text("This tree has no nodes yet", color = NodusColors.TreeLabel, modifier = Modifier.align(Alignment.Center))
+            } else {
+                TreeCanvas(
+                    nodes = s.roadmap.nodes,
+                    fitKey = s.roadmap.id,
+                    selectedNodeId = selectedNodeId,
+                    onNodeClick = { node -> selectedNodeId = node.id },
+                    modifier = Modifier.safeDrawingPadding(),
                 )
             }
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                when (val s = state) {
-                    is RoadmapUiState.Loading -> CircularProgressIndicator()
-                    is RoadmapUiState.Error -> Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(s.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                        Button(onClick = viewModel::retry) { Text("Retry") }
-                    }
-                    is RoadmapUiState.Content -> RoadmapOverview(s.roadmap)
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun RoadmapOverview(roadmap: RoadmapFullDto) {
-    Column(
-        modifier = Modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        roadmap.description?.let { Text(it, textAlign = TextAlign.Center) }
-        val completed = roadmap.nodes.count { it.status == NodeStatus.Completed }
-        Text("$completed / ${roadmap.nodes.size} nodes completed", style = MaterialTheme.typography.bodySmall)
+        // Шапка поверх полотна: вузли можуть заходити під неї під час прокрутки
+        Row(
+            modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack) { Text("Back", color = NodusColors.TreeLabel) }
+            Text(
+                text = (state as? RoadmapUiState.Content)?.roadmap?.title.orEmpty(),
+                style = MaterialTheme.typography.titleMedium,
+                color = NodusColors.TreeLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
