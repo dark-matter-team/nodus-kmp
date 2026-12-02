@@ -39,6 +39,16 @@ data class NodeDto(
     val positionX: Double,
     val positionY: Double,
     val checklist: List<ChecklistItemDto> = emptyList(),
+    val resources: List<NodeResourceDto> = emptyList(),
+)
+
+/** Матеріал до вузла (стаття, відео, курс): відкривається в браузері. [type] вільний рядок від ШІ. */
+@Serializable
+data class NodeResourceDto(
+    val title: String,
+    val url: String,
+    val type: String,
+    val isFree: Boolean,
 )
 
 /** POST /api/roadmaps/{roadmapId}/nodes. [checklist] містить лише назви нових пунктів. */

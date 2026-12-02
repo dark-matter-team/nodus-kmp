@@ -23,14 +23,19 @@ data class GenerateRoadmapRequest(
 @Serializable
 data class UpdateRoadmapStatusRequest(val status: RoadmapStatus)
 
-/** Елемент GET /api/roadmaps: дерева поточного користувача. */
+/**
+ * Елемент GET /api/roadmaps: дерева поточного користувача.
+ * [hoursPerWeek] замінює [timeCommitment]: бекенд прибирає старе поле разом з асинхронною
+ * генерацією (KNU-89), тому обидва необов'язкові й список не ламається ні до, ні після.
+ */
 @Serializable
 data class RoadmapSummaryDto(
     val id: String,
     val title: String,
     val status: RoadmapStatus,
     val knowledgeLevel: KnowledgeLevel,
-    val timeCommitment: String,
+    val hoursPerWeek: Int? = null,
+    val timeCommitment: String? = null,
     val totalNodesCount: Int,
     val completedNodesCount: Int,
     val isPublic: Boolean,
@@ -45,4 +50,6 @@ data class RoadmapFullDto(
     val isPublic: Boolean,
     val tags: List<String> = emptyList(),
     val nodes: List<NodeDto> = emptyList(),
+    /** Короткий опис дерева від ШІ. */
+    val description: String? = null,
 )

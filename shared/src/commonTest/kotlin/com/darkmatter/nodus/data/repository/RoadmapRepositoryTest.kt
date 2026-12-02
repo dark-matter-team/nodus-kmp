@@ -4,6 +4,7 @@ import com.darkmatter.nodus.core.network.ApiResult
 import com.darkmatter.nodus.core.network.ErrorKind
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.NodeCategory
+import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
@@ -50,6 +51,58 @@ class RoadmapRepositoryTest {
         assertEquals(HttpMethod.Get, request.method)
         assertEquals("/api/roadmaps", request.url.encodedPath)
         assertEquals("Bearer ${ApiTestEnvironment.TEST_TOKEN}", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun listKeepsWorkingWhenTimeCommitmentIsRemoved() = runBlocking {
+        // Відповідь після KNU-89 на бекенді: є лише hoursPerWeek
+        val env = ApiTestEnvironment {
+            FakeResponse(
+                ok,
+                """[{"id":"r1","title":"Python","status":"Archived","knowledgeLevel":"Advanced",
+                    "hoursPerWeek":5,"totalNodesCount":5,"completedNodesCount":5,"isPublic":true}]""",
+            )
+        }
+
+        val roadmap = assertIs<ApiResult.Success<List<RoadmapSummaryDto>>>(env.roadmapRepository.getMyRoadmaps())
+            .data.single()
+
+        assertEquals(5, roadmap.hoursPerWeek)
+        assertNull(roadmap.timeCommitment)
+        assertEquals(RoadmapStatus.Archived, roadmap.status)
+    }
+
+    @Test
+    fun listParsesTodaysResponseWithBothTimeFields() = runBlocking {
+        val env = ApiTestEnvironment {
+            FakeResponse(
+                ok,
+                """[{"id":"r1","title":"Python","status":"Active","knowledgeLevel":"Beginner","hoursPerWeek":2,
+                    "timeCommitment":"2 h/week","totalNodesCount":5,"completedNodesCount":0,"isPublic":false}]""",
+            )
+        }
+
+        val roadmap = assertIs<ApiResult.Success<List<RoadmapSummaryDto>>>(env.roadmapRepository.getMyRoadmaps())
+            .data.single()
+
+        assertEquals(2, roadmap.hoursPerWeek)
+        assertEquals("2 h/week", roadmap.timeCommitment)
+    }
+
+    @Test
+    fun nodeResourcesAndTreeDescriptionAreParsed() = runBlocking {
+        val resources = """[{"title":"Python docs","url":"https://docs.python.org","type":"Documentation","isFree":true}]"""
+        val tree = roadmapJson("r1", nodeJson("n1", resources = resources))
+            .replace("\"nodes\"", "\"description\":\"Learn Python step by step\",\"nodes\"")
+        val env = ApiTestEnvironment { FakeResponse(ok, tree) }
+
+        val result = assertIs<ApiResult.Success<RoadmapFullDto>>(env.roadmapRepository.getRoadmap("r1")).data
+
+        assertEquals("Learn Python step by step", result.description)
+        assertEquals(
+            NodeResourceDto("Python docs", "https://docs.python.org", "Documentation", isFree = true),
+            result.nodes.single().resources.single(),
+        )
     }
 
     @Test
