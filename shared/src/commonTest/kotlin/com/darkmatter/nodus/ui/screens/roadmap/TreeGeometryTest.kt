@@ -1,0 +1,109 @@
+package com.darkmatter.nodus.ui.screens.roadmap
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import com.darkmatter.nodus.data.model.NodeCategory
+import com.darkmatter.nodus.data.model.NodeDto
+import com.darkmatter.nodus.data.model.NodeStatus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TreeGeometryTest {
+
+    private fun node(id: String, parent: String?, x: Double, y: Double) = NodeDto(
+        id = id,
+        parentNodeId = parent,
+        title = id,
+        description = "",
+        category = NodeCategory.Theory,
+        estimatedMinutes = 60,
+        status = NodeStatus.Available,
+        positionX = x,
+        positionY = y,
+    )
+
+    // Як розставляє бекенд: рівень × 280, рядок × 160
+    private val tree = listOf(
+        node("root", null, 0.0, 80.0),
+        node("a", "root", 280.0, 0.0),
+        node("b", "root", 280.0, 160.0),
+        node("orphan", "missing", 560.0, 0.0),
+    )
+
+    @Test
+    fun positionsAreScaledFromDpToPixels() {
+        val geometry = TreeGeometry(tree, unit = 2f)
+
+        assertEquals(Offset(560f, 320f), geometry.positionOf(tree[2]))
+    }
+
+    @Test
+    fun edgesGoFromParentToChildAndSkipMissingParents() {
+        val edges = TreeGeometry(tree, unit = 1f).edges
+
+        assertEquals(listOf("root" to "a", "root" to "b"), edges.map { (parent, child) -> parent.id to child.id })
+    }
+
+    @Test
+    fun boundsCoverAllNodesWithMargin() {
+        val bounds = TreeGeometry(tree, unit = 1f).bounds(margin = 10f)
+
+        assertEquals(Rect(-10f, -10f, 570f, 170f), bounds)
+        assertNull(TreeGeometry(emptyList(), unit = 1f).bounds(margin = 10f))
+    }
+
+    @Test
+    fun tapHitsStarOrItsLabel() {
+        val geometry = TreeGeometry(tree, unit = 1f)
+
+        assertEquals("a", geometry.nodeAt(Offset(290f, 30f), halfWidth = 50f, above = 20f, below = 60f)?.id)
+        assertNull(geometry.nodeAt(Offset(140f, 40f), halfWidth = 50f, above = 20f, below = 60f))
+    }
+
+    @Test
+    fun fitCentersTreeAndCapsScale() {
+        val bounds = Rect(0f, 0f, 1000f, 500f)
+
+        val small = CanvasTransform.fit(bounds, Size(500f, 500f), minScale = 0.3f, maxScale = 1.2f)
+        assertEquals(0.5f, small.scale)
+        assertEquals(Offset(250f, 250f), bounds.center * small.scale + small.offset)
+
+        val big = CanvasTransform.fit(bounds, Size(5000f, 5000f), minScale = 0.3f, maxScale = 1.2f)
+        assertEquals(1.2f, big.scale)
+    }
+
+    @Test
+    fun wideTreeOnNarrowScreenStartsFromRoot() {
+        val bounds = Rect(-100f, 0f, 900f, 400f)
+
+        val phone = CanvasTransform.fit(bounds, Size(400f, 800f), minScale = 0.7f, maxScale = 1.2f)
+
+        assertEquals(0.7f, phone.scale)
+        // Лівий край дерева (корінь) біля лівого краю екрана, по вертикалі по центру
+        assertEquals(0f, bounds.left * phone.scale + phone.offset.x)
+        assertEquals(400f, bounds.center.y * phone.scale + phone.offset.y)
+    }
+
+    @Test
+    fun zoomKeepsFocusPointInPlace() {
+        val start = CanvasTransform(scale = 1f, offset = Offset(100f, 50f))
+        val focus = Offset(300f, 200f)
+        val contentUnderFocus = start.toContent(focus)
+
+        val zoomed = start.zoomAround(focus, factor = 2f, minScale = 0.3f, maxScale = 2.5f)
+
+        assertEquals(2f, zoomed.scale)
+        val back = contentUnderFocus * zoomed.scale + zoomed.offset
+        assertTrue((back - focus).getDistance() < 0.001f)
+    }
+
+    @Test
+    fun zoomIsClamped() {
+        val zoomed = CanvasTransform(2f, Offset.Zero).zoomAround(Offset.Zero, factor = 10f, minScale = 0.3f, maxScale = 2.5f)
+
+        assertEquals(2.5f, zoomed.scale)
+    }
+}
