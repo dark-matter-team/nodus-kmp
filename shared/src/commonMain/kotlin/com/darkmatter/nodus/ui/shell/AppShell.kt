@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.darkmatter.nodus.ui.screens.CatalogScreen
+import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
@@ -90,7 +91,11 @@ private val LightPalette = ShellPalette(
 )
 
 @Composable
-fun AppShell(onOpenSettings: () -> Unit) {
+fun AppShell(
+    onOpenSettings: () -> Unit,
+    onOpenRoadmap: (roadmapId: String) -> Unit,
+    onNewGoal: (() -> Unit)?,
+) {
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
     var selectedTab by rememberSaveable { mutableStateOf(ShellTab.GoalLab) }
     // Тему беремо з CompositionLocal, який надає App(): AppNavHost про тему нічого не знає
@@ -117,6 +122,8 @@ fun AppShell(onOpenSettings: () -> Unit) {
                     TabContent(
                         tab = selectedTab,
                         onOpenSettings = onOpenSettings,
+                        onOpenRoadmap = onOpenRoadmap,
+                        onNewGoal = onNewGoal,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
@@ -126,6 +133,8 @@ fun AppShell(onOpenSettings: () -> Unit) {
                     TabContent(
                         tab = selectedTab,
                         onOpenSettings = onOpenSettings,
+                        onOpenRoadmap = onOpenRoadmap,
+                        onNewGoal = onNewGoal,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     BottomBar(selected = selectedTab, onSelect = { selectedTab = it }, palette = palette)
@@ -139,11 +148,13 @@ fun AppShell(onOpenSettings: () -> Unit) {
 private fun TabContent(
     tab: ShellTab,
     onOpenSettings: () -> Unit,
+    onOpenRoadmap: (String) -> Unit,
+    onNewGoal: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
         when (tab) {
-            ShellTab.GoalLab -> Text("Goal Lab (заглушка)")
+            ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
             ShellTab.StarMap -> CatalogScreen(onOpenSettings = onOpenSettings)
             ShellTab.Focus -> Text("Focus (заглушка)")
             ShellTab.Profile -> Text("Profile (заглушка)")

@@ -20,6 +20,7 @@ import com.darkmatter.nodus.ui.screens.auth.NewPasswordScreen
 import com.darkmatter.nodus.ui.screens.auth.PasswordChangedScreen
 import com.darkmatter.nodus.ui.screens.auth.RegisterScreen
 import com.darkmatter.nodus.ui.screens.auth.VerifyCodeScreen
+import com.darkmatter.nodus.ui.screens.roadmap.RoadmapScreen
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import com.darkmatter.nodus.ui.shell.AppShell
@@ -76,7 +77,19 @@ fun AppNavHost(
             )
         }
         composable<MainRoute> {
-            AppShell(onOpenSettings = { navController.navigate(SettingsRoute) })
+            AppShell(
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenRoadmap = { roadmapId -> navController.navigate(RoadmapRoute(roadmapId)) },
+                // Форма цілі з'явиться в KNU-40; до того кнопка "New goal" прихована
+                onNewGoal = null,
+            )
+        }
+
+        composable<RoadmapRoute> { entry ->
+            RoadmapScreen(
+                roadmapId = entry.toRoute<RoadmapRoute>().roadmapId,
+                onBack = { navController.popBackStack() },
+            )
         }
 
 

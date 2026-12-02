@@ -1,0 +1,234 @@
+package com.darkmatter.nodus.ui.screens.goallab
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.darkmatter.nodus.data.model.RoadmapSummaryDto
+import com.darkmatter.nodus.ui.theme.LocalThemeState
+import com.darkmatter.nodus.ui.theme.NebulaBackground
+
+// Від цієї ширини вмісту шапка й кнопка New Goal як на десктопному макеті
+private val WideLayout = 600.dp
+
+/**
+ * Goal Lab за макетом "Main Page" (перший екран): мої дерева з прогресом і кнопками
+ * Open / Archive / Delete, нижче згорнутий архів. [onNewGoal] веде на форму цілі (KNU-40);
+ * поки її немає, кнопка не показується. Goal Tree Preview, Upcoming Quests і Current Status
+ * з десктопного макета з'являться окремими задачами.
+ */
+@Composable
+fun GoalLabScreen(
+    onOpenRoadmap: (roadmapId: String) -> Unit,
+    onNewGoal: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    viewModel: GoalLabViewModel = viewModel { GoalLabViewModel() },
+) {
+    val state by viewModel.uiState.collectAsState()
+    val isDark = LocalThemeState.current.isDark
+    val palette = if (isDark) GoalLabPalette.Dark else GoalLabPalette.Light
+    var pendingDelete by remember { mutableStateOf<RoadmapSummaryDto?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Оновлюємо при кожному показі: після холста прогрес дерева міг змінитися
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
+    val actionError = (state as? GoalLabUiState.Content)?.actionError
+    LaunchedEffect(actionError) {
+        if (actionError != null) {
+            snackbarHostState.showSnackbar(actionError)
+            viewModel.onActionErrorShown()
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wide = maxWidth >= WideLayout
+        // У темному макеті під екраном туманність; скляні картки soft-light змішуються саме з нею
+        if (isDark) NebulaBackground()
+        Column(modifier = Modifier.fillMaxSize()) {
+            Header(wide = wide, palette = palette, onNewGoal = onNewGoal)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                when (val s = state) {
+                    is GoalLabUiState.Loading -> CircularProgressIndicator()
+                    is GoalLabUiState.Error -> ErrorState(s.message, palette, onRetry = viewModel::refresh)
+                    is GoalLabUiState.Content -> RoadmapGrid(
+                        state = s,
+                        palette = palette,
+                        onOpen = onOpenRoadmap,
+                        onArchive = viewModel::archive,
+                        onRestore = viewModel::restore,
+                        onDelete = { pendingDelete = it },
+                        onToggleArchive = viewModel::onToggleArchive,
+                        onNewGoal = onNewGoal,
+                    )
+                }
+            }
+        }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+    }
+
+    pendingDelete?.let { roadmap ->
+        DeleteDialog(
+            title = roadmap.title,
+            onConfirm = {
+                viewModel.delete(roadmap.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+}
+
+@Composable
+private fun Header(wide: Boolean, palette: GoalLabPalette, onNewGoal: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("GOAL LAB", style = goalLabTextStyle(palette.header, if (wide) 48.sp else 40.sp), maxLines = 1)
+            if (wide) {
+                Text(
+                    text = "Goal Manager & Archive",
+                    style = goalLabTextStyle(palette.header, 16.sp, FontWeight.Medium),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .border(0.5.dp, palette.header, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        if (onNewGoal != null) NewGoalButton(large = wide, palette = palette, onClick = onNewGoal)
+    }
+}
+
+@Composable
+private fun RoadmapGrid(
+    state: GoalLabUiState.Content,
+    palette: GoalLabPalette,
+    onOpen: (String) -> Unit,
+    onArchive: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    onDelete: (RoadmapSummaryDto) -> Unit,
+    onToggleArchive: () -> Unit,
+    onNewGoal: (() -> Unit)?,
+) {
+    // На телефоні одна колонка карток, на десктопі скільки вміститься
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 320.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        fullWidth("title") {
+            Text("Active Trees", style = goalLabTextStyle(palette.header, 24.sp, FontWeight.Medium))
+        }
+        if (state.activeRoadmaps.isEmpty()) {
+            fullWidth("empty") { EmptyActive(palette, onNewGoal) }
+        }
+        items(state.activeRoadmaps, key = { it.id }) { roadmap ->
+            RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds) { enabled ->
+                PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
+                PillButton("Archive", SolidColor(palette.pillFill), palette.pillText, enabled, { onArchive(roadmap.id) }, Modifier.weight(1f))
+                PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+            }
+        }
+        fullWidth("archive") {
+            ArchiveHeader(
+                count = state.archivedRoadmaps.size,
+                expanded = state.archiveExpanded,
+                palette = palette,
+                onClick = onToggleArchive,
+            )
+        }
+        if (state.archiveExpanded) {
+            if (state.archivedRoadmaps.isEmpty()) {
+                fullWidth("archive-empty") {
+                    Text("No archived trees", style = goalLabTextStyle(palette.cardText, 16.sp, FontWeight.Medium))
+                }
+            }
+            items(state.archivedRoadmaps, key = { it.id }) { roadmap ->
+                RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds) { enabled ->
+                    PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
+                    PillButton("Restore", SolidColor(palette.pillFill), palette.pillText, enabled, { onRestore(roadmap.id) }, Modifier.weight(1f))
+                    PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+}
+
+@Composable
+private fun EmptyActive(palette: GoalLabPalette, onNewGoal: (() -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "No goals yet. Describe one and get your skill tree",
+            style = goalLabTextStyle(palette.cardText, 16.sp, FontWeight.Medium),
+        )
+        if (onNewGoal != null) {
+            PillButton("Create your first tree", palette.accentFill, palette.accentText, enabled = true, onClick = onNewGoal)
+        }
+    }
+}
+
+@Composable
+private fun ErrorState(message: String, palette: GoalLabPalette, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        PillButton("Retry", palette.accentFill, palette.accentText, enabled = true, onClick = onRetry)
+    }
+}
+
+@Composable
+private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete \"$title\"?") },
+        text = { Text("The tree and all its progress will be deleted. This can't be undone.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
