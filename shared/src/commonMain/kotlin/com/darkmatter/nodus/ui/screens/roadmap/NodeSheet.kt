@@ -1,0 +1,199 @@
+package com.darkmatter.nodus.ui.screens.roadmap
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.darkmatter.nodus.data.model.ChecklistItemDto
+import com.darkmatter.nodus.data.model.NodeDto
+import com.darkmatter.nodus.data.model.NodeResourceDto
+import com.darkmatter.nodus.data.model.NodeStatus
+import com.darkmatter.nodus.ui.screens.goallab.GlassCard
+import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
+
+// Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
+// квадратні чекбокси. Опису, часу й ресурсів у макеті немає, вони в тому ж стилі
+private val PanelTitle = Color(0xFFAE73F1)
+private val PanelText = Color(0xFFE6DDF8)
+private val PanelMuted = Color(0xFFC5B6EC)
+private val CheckboxFill = Color(0xFFB142C8).copy(alpha = 0.2f)
+private val CheckboxBorder = Color(0xFF582880)
+private val CheckboxMark = Color(0xFFF8F8F8)
+private val ChipShape = RoundedCornerShape(5.dp)
+private val CheckboxShape = RoundedCornerShape(8.dp)
+
+/**
+ * Картка вибраного вузла: назва, категорія, час, опис, чеклист і ресурси.
+ * [node] null: вузол не вибрано (на десктопі панель стоїть завжди й показує підказку).
+ * [onClose] null: кнопки закриття немає.
+ */
+@Composable
+internal fun NodeSheet(
+    node: NodeDto?,
+    onClose: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    GlassCard(modifier) {
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Node Checklist",
+                    style = goalLabTextStyle(PanelTitle, 28.sp),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (onClose != null) {
+                    Text(
+                        text = "✕",
+                        style = goalLabTextStyle(PanelTitle, 22.sp),
+                        modifier = Modifier.clip(CheckboxShape).clickable(onClick = onClose).padding(8.dp),
+                    )
+                }
+            }
+            if (node == null) {
+                Text(
+                    text = "Tap a star to see what to do in this step",
+                    style = goalLabTextStyle(PanelMuted, 16.sp, FontWeight.Medium),
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            } else {
+                NodeDetails(node)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeDetails(node: NodeDto) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(node.title, style = goalLabTextStyle(PanelTitle, 22.sp, FontWeight.Medium))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(node.category.name)
+            Chip("~ ${formatMinutes(node.estimatedMinutes)}")
+            if (node.status != NodeStatus.Available) Chip(node.status.name)
+        }
+        if (node.description.isNotBlank()) {
+            Text(node.description, style = goalLabTextStyle(PanelText, 15.sp, FontWeight.Medium))
+        }
+        val items = node.checklist.sortedBy { it.sortOrder }
+        if (items.isNotEmpty()) {
+            SectionTitle("Checklist")
+            items.forEach { ChecklistRow(it) }
+        }
+        if (node.resources.isNotEmpty()) {
+            SectionTitle("Resources")
+            node.resources.forEach { ResourceRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = goalLabTextStyle(PanelTitle, 18.sp), modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun Chip(text: String) {
+    Text(
+        text = text,
+        style = goalLabTextStyle(PanelText, 13.sp, FontWeight.Medium),
+        modifier = Modifier
+            .border(0.5.dp, PanelMuted, ChipShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun ChecklistRow(item: ChecklistItemDto) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChecklistBox(item.isCompleted)
+        Text(
+            text = item.title,
+            style = goalLabTextStyle(if (item.isCompleted) PanelMuted else PanelText, 15.sp, FontWeight.Medium).copy(
+                textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
+            ),
+        )
+    }
+}
+
+/** Квадратний чекбокс з макета (44 px на десктопі; тут 32 dp, щоб рядки були щільнішими). */
+@Composable
+internal fun ChecklistBox(checked: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .background(CheckboxFill, CheckboxShape)
+            .border(0.5.dp, CheckboxBorder, CheckboxShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Canvas(Modifier.size(18.dp)) {
+                val path = Path().apply {
+                    moveTo(size.width * 0.1f, size.height * 0.55f)
+                    lineTo(size.width * 0.4f, size.height * 0.82f)
+                    lineTo(size.width * 0.92f, size.height * 0.2f)
+                }
+                drawPath(path, CheckboxMark, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceRow(resource: NodeResourceDto) {
+    val uriHandler = LocalUriHandler.current
+    val url = resource.url.takeIf(::isWebLink)
+    val details = listOfNotNull(resource.type.takeIf { it.isNotBlank() }, if (resource.isFree) "Free" else "Paid")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ChipShape)
+            .clickable(enabled = url != null) { url?.let { runCatching { uriHandler.openUri(it) } } }
+            .padding(vertical = 4.dp),
+    ) {
+        Text(
+            text = resource.title,
+            style = goalLabTextStyle(PanelText, 15.sp, FontWeight.Medium).copy(
+                textDecoration = if (url != null) TextDecoration.Underline else null,
+            ),
+        )
+        Text(details.joinToString(" • "), style = goalLabTextStyle(PanelMuted, 13.sp, FontWeight.Medium))
+    }
+}
+
+/** Відкриваємо в браузері лише http(s): посилання приходять від ШІ, інші схеми не запускаємо. */
+internal fun isWebLink(url: String): Boolean {
+    val lower = url.trim().lowercase()
+    return lower.startsWith("https://") || lower.startsWith("http://")
+}

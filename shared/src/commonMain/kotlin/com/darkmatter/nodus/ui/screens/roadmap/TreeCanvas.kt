@@ -62,13 +62,14 @@ private const val WHEEL_ZOOM_STEP = 1.1f
  * до батька, підписи під зірками. Зсув і зум пальцями (на десктопі перетягування мишею
  * й коліщатко). [fitKey] змінюється лише з іншим деревом: тоді полотно знову вміщує його у вікно,
  * а оновлення вузлів того самого дерева (чеклист, завершення) зсув і зум не скидають.
+ * [onNodeClick] отримує вузол під тапом або null, якщо тапнули в порожнє місце.
  */
 @Composable
 internal fun TreeCanvas(
     nodes: List<NodeDto>,
     fitKey: Any,
     selectedNodeId: String?,
-    onNodeClick: (NodeDto) -> Unit,
+    onNodeClick: (NodeDto?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -97,8 +98,10 @@ internal fun TreeCanvas(
 
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        // Новий стан лише для іншого дерева чи розміру вікна; жести нижче прив'язані саме до нього
-        val transformState = remember(fitKey, viewport) {
+        // Вміщуємо дерево раз, щойно відомий розмір, і знову лише для іншого дерева. Подальші зміни
+        // розміру (картка вузла під полотном, ресайз вікна) зсув і зум не скидають.
+        // Жести нижче прив'язані саме до цього стану
+        val transformState = remember(fitKey, viewport.isEmpty()) {
             val bounds = geometry.bounds(margin = labelWidth / 2f)
             mutableStateOf(
                 if (bounds == null || viewport.isEmpty()) {
@@ -125,7 +128,7 @@ internal fun TreeCanvas(
                             halfWidth = labelWidth / 2f,
                             above = starRadius * 1.3f,
                             below = starRadius + labelGap + labelHeight,
-                        )?.let(currentOnNodeClick)
+                        ).let(currentOnNodeClick)
                     }
                 }
                 // Коліщатко миші на десктопі: зум навколо курсора
