@@ -2,6 +2,7 @@ package com.darkmatter.nodus.data.api
 
 import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
@@ -31,6 +32,9 @@ class RoadmapApi(private val client: HttpClient) {
             parameter("level", level?.name)
         }.body()
     }
+
+    suspend fun getPublicRoadmap(id: String): PublicRoadmapFullDto =
+        client.get("/api/public-roadmaps/$id").body()
 
     /** Генерація через ШІ триває довше за звичайні 15 с, тому тайм-аут для неї окремий. */
     suspend fun generateRoadmap(request: GenerateRoadmapRequest): RoadmapFullDto =

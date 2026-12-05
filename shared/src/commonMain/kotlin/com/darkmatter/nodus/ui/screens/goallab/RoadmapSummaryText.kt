@@ -16,7 +16,9 @@ internal fun RoadmapSummaryDto.progressLabel(): String =
  * без обох лишається тільки рівень.
  */
 internal fun RoadmapSummaryDto.detailsLabel(): String {
-    val time = hoursPerWeek?.let { if (it == 1) "1 Hour Per Week" else "$it Hours Per Week" }
-        ?: timeCommitment?.takeIf { it.isNotBlank() }
+    val time = hoursPerWeek?.let(::hoursPerWeekLabel) ?: timeCommitment?.takeIf { it.isNotBlank() }
     return listOfNotNull(knowledgeLevel.name, time).joinToString(" | ")
 }
+
+/** "1 Hour Per Week", "5 Hours Per Week": так само в Goal Lab і в каталозі. */
+internal fun hoursPerWeekLabel(hours: Int): String = if (hours == 1) "1 Hour Per Week" else "$hours Hours Per Week"
