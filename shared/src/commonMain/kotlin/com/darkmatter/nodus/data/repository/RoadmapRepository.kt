@@ -1,9 +1,11 @@
+
 package com.darkmatter.nodus.data.repository
 
 import com.darkmatter.nodus.core.network.ApiResult
 import com.darkmatter.nodus.core.network.apiCall
 import com.darkmatter.nodus.data.api.RoadmapApi
 import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
+import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.RoadmapFullDto
@@ -18,14 +20,20 @@ class RoadmapRepository(private val api: RoadmapApi) {
         level: KnowledgeLevel? = null,
     ): ApiResult<List<PublicRoadmapSummaryDto>> = apiCall { api.getPublicRoadmaps(search, tag, level) }
 
-    /** Генерує дерево під ціль і одразу зберігає його в акаунті користувача. */
-    suspend fun generateRoadmap(
+    /**
+     * Запускає фонову генерацію дерева під ціль. Повертає Generation зі статусом Queued;
+     * готове дерево з'явиться, коли [getGeneration] поверне Completed. Помилка 409: генерація вже триває.
+     */
+    suspend fun startGeneration(
         goal: String,
         knowledgeLevel: KnowledgeLevel,
-        timeCommitment: String,
-    ): ApiResult<RoadmapFullDto> = apiCall {
-        api.generateRoadmap(GenerateRoadmapRequest(goal.trim(), knowledgeLevel, timeCommitment.trim()))
+        hoursPerWeek: Int,
+    ): ApiResult<GenerationDto> = apiCall {
+        api.startGeneration(GenerateRoadmapRequest(goal.trim(), knowledgeLevel, hoursPerWeek))
     }
+
+    /** Поточний стан генерації за її id. */
+    suspend fun getGeneration(id: String): ApiResult<GenerationDto> = apiCall { api.getGeneration(id) }
 
     suspend fun getMyRoadmaps(): ApiResult<List<RoadmapSummaryDto>> = apiCall { api.getMyRoadmaps() }
 

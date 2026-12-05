@@ -1,3 +1,4 @@
+
 package com.darkmatter.nodus.data.model
 
 import kotlinx.serialization.Serializable
@@ -12,12 +13,41 @@ enum class RoadmapStatus {
     Archived,
 }
 
-/** POST /api/roadmaps/generate. [timeCommitment] вільний текст, наприклад "1 година на день". */
+/**
+ * Статус асинхронної генерації (рядок Status у таблиці Generations).
+ * Queued і Generating: ще працює; решта: фінальні стани, після них опитування зупиняємо.
+ */
+@Serializable
+enum class GenerationStatus {
+    Queued,
+    Generating,
+    Completed,
+    Failed,
+    Cancelled;
+
+    val isFinished: Boolean
+        get() = this == Completed || this == Failed || this == Cancelled
+}
+
+/** POST /api/roadmaps/generate. [hoursPerWeek]: скільки годин на тиждень користувач готовий вчитися. */
 @Serializable
 data class GenerateRoadmapRequest(
     val goalPrompt: String,
     val knowledgeLevel: KnowledgeLevel,
-    val timeCommitment: String,
+    val hoursPerWeek: Int,
+)
+
+/**
+ * Відповідь POST /api/roadmaps/generate (202) та GET /api/generations/{id}.
+ * [roadmapId] з'являється, коли status = Completed; [error] заповнений, коли status = Failed.
+ * Назви полів ще треба звірити з контрактом KNU-89.
+ */
+@Serializable
+data class GenerationDto(
+    val id: String,
+    val status: GenerationStatus,
+    val error: String? = null,
+    val roadmapId: String? = null,
 )
 
 @Serializable
@@ -41,7 +71,7 @@ data class RoadmapSummaryDto(
     val isPublic: Boolean,
 )
 
-/** Дерево з усіма вузлами: GET /api/roadmaps/{id} і відповідь генерації. */
+/** Дерево з усіма вузлами: GET /api/roadmaps/{id}. */
 @Serializable
 data class RoadmapFullDto(
     val id: String,

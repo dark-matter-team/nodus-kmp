@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.darkmatter.nodus.core.di.AppContainer
+import com.darkmatter.nodus.ui.screens.GenerationScreen
 import com.darkmatter.nodus.core.session.SessionManager
 import com.darkmatter.nodus.data.storage.OnboardingStorage
 import com.darkmatter.nodus.ui.onboarding.OnboardingScreen
@@ -80,8 +81,19 @@ fun AppNavHost(
             AppShell(
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onOpenRoadmap = { roadmapId -> navController.navigate(RoadmapRoute(roadmapId)) },
-                // Форма цілі з'явиться в KNU-40; до того кнопка "New goal" прихована
-                onNewGoal = null,
+                onNewGoal = { navController.navigate(GenerationRoute) },
+            )
+        }
+
+        composable<GenerationRoute> {
+            GenerationScreen(
+                onRoadmapReady = { roadmapId ->
+                    // Дерево готове: відкриваємо його і прибираємо форму зі стеку,
+                    // щоб "Назад" з дерева вів у список цілей, а не в стару форму.
+                    navController.navigate(RoadmapRoute(roadmapId)) {
+                        popUpTo<GenerationRoute> { inclusive = true }
+                    }
+                },
             )
         }
 
