@@ -65,6 +65,11 @@ compose.desktop {
             packageVersion = "1.0.0"
             // Локальний сервер для повернення з входу Google (com.sun.net.httpserver)
             modules("jdk.httpserver")
+
+            // Логотип "logo dark" з Figma
+            windows.iconFile.set(project.file("icons/app_icon.ico"))
+            macOS.iconFile.set(project.file("icons/app_icon.icns"))
+            linux.iconFile.set(project.file("icons/app_icon.png"))
         }
     }
 }
