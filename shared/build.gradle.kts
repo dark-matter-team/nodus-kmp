@@ -88,6 +88,7 @@ kotlin {
             implementation(libs.ktor.client.logging)
             implementation(libs.ktor.client.auth)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.jetbrains.navigation.compose)
             implementation(libs.multiplatform.settings.no.arg)
             implementation(libs.coil.compose)
