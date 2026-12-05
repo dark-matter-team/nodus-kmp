@@ -1,7 +1,7 @@
 
 package com.darkmatter.nodus.data.api
 
-import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
+import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
@@ -35,15 +35,19 @@ class RoadmapApi(private val client: HttpClient) {
 
     /**
      * Запускає фонову генерацію: бекенд одразу відповідає 202 і Generation (без дерева).
-     * 409, якщо в користувача вже є активна генерація.
+     * 409, якщо в користувача вже є активна генерація; 429, якщо перевищено ліміт запусків.
      * Стан генерації далі читаємо через [getGeneration].
      */
-    suspend fun startGeneration(request: GenerateRoadmapRequest): GenerationDto =
-        client.post("/api/roadmaps/generate") { setBody(request) }.body()
+    suspend fun startGeneration(request: CreateGenerationRequest): GenerationDto =
+        client.post("/api/v1/generations") { setBody(request) }.body()
 
     /** Поточний стан генерації; опитуємо приблизно кожні 3 с, поки статус не фінальний. */
     suspend fun getGeneration(id: String): GenerationDto =
-        client.get("/api/generations/$id").body()
+        client.get("/api/v1/generations/$id").body()
+
+    /** Скасовує генерацію; у відповіді її актуальний стан (зазвичай Cancelled). */
+    suspend fun cancelGeneration(id: String): GenerationDto =
+        client.post("/api/v1/generations/$id/cancel").body()
 
     suspend fun getMyRoadmaps(): List<RoadmapSummaryDto> =
         client.get("/api/roadmaps").body()

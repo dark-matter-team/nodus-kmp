@@ -33,7 +33,7 @@ import com.darkmatter.nodus.data.model.KnowledgeLevel
 import kotlin.math.roundToInt
 
 /**
- * Екран генерації дерева: форма (3 поля) -> прогрес -> готове дерево або помилка з кнопкою "Повторити".
+ * Екран генерації дерева: форма (3 поля) -> прогрес (з кнопкою "Скасувати") -> готове дерево або помилка з кнопкою "Повторити".
  * [onRoadmapReady] викликається один раз, коли дерево створене; екран сам повертається до форми.
  */
 @Composable
@@ -74,7 +74,7 @@ fun GenerationScreen(
                         onSubmit = viewModel::submit,
                     )
 
-                    is GenerationUiState.Generating -> GenerationProgress(s.status)
+                    is GenerationUiState.Generating -> GenerationProgress(s.status, onCancel = viewModel::cancel)
 
                     is GenerationUiState.Failed -> GenerationFailure(
                         message = s.message,
@@ -137,7 +137,10 @@ private fun GenerationFormFields(
 }
 
 @Composable
-private fun GenerationProgress(status: GenerationStatus) {
+private fun GenerationProgress(
+    status: GenerationStatus,
+    onCancel: (() -> Unit)? = null,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -153,6 +156,12 @@ private fun GenerationProgress(status: GenerationStatus) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text("Це може тривати до кількох хвилин.", style = MaterialTheme.typography.bodyMedium)
+        // Скасувати можна, поки генерація триває (не під час відкриття готового дерева).
+        if (onCancel != null) {
+            TextButton(onClick = onCancel) {
+                Text("Скасувати")
+            }
+        }
     }
 }
 
@@ -171,6 +180,7 @@ private fun GenerationFailure(
         Text("Змінити дані")
     }
 }
+
 private fun KnowledgeLevel.label(): String = when (this) {
     KnowledgeLevel.Beginner -> "Початківець"
     KnowledgeLevel.Intermediate -> "Середній"

@@ -4,7 +4,7 @@ package com.darkmatter.nodus.data.repository
 import com.darkmatter.nodus.core.network.ApiResult
 import com.darkmatter.nodus.core.network.apiCall
 import com.darkmatter.nodus.data.api.RoadmapApi
-import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
+import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
@@ -22,18 +22,22 @@ class RoadmapRepository(private val api: RoadmapApi) {
 
     /**
      * Запускає фонову генерацію дерева під ціль. Повертає Generation зі статусом Queued;
-     * готове дерево з'явиться, коли [getGeneration] поверне Completed. Помилка 409: генерація вже триває.
+     * готове дерево з'явиться, коли [getGeneration] поверне Completed.
+     * Помилка 409: генерація вже триває. Помилка 429: забагато запусків підряд.
      */
     suspend fun startGeneration(
         goal: String,
         knowledgeLevel: KnowledgeLevel,
         hoursPerWeek: Int,
     ): ApiResult<GenerationDto> = apiCall {
-        api.startGeneration(GenerateRoadmapRequest(goal.trim(), knowledgeLevel, hoursPerWeek))
+        api.startGeneration(CreateGenerationRequest(goal.trim(), knowledgeLevel, hoursPerWeek))
     }
 
     /** Поточний стан генерації за її id. */
     suspend fun getGeneration(id: String): ApiResult<GenerationDto> = apiCall { api.getGeneration(id) }
+
+    /** Скасовує генерацію. Якщо вона вже завершилась, сервер поверне помилку (409 або подібну). */
+    suspend fun cancelGeneration(id: String): ApiResult<GenerationDto> = apiCall { api.cancelGeneration(id) }
 
     suspend fun getMyRoadmaps(): ApiResult<List<RoadmapSummaryDto>> = apiCall { api.getMyRoadmaps() }
 

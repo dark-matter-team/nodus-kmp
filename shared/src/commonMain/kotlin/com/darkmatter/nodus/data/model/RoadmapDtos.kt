@@ -29,22 +29,23 @@ enum class GenerationStatus {
         get() = this == Completed || this == Failed || this == Cancelled
 }
 
-/** POST /api/roadmaps/generate. [hoursPerWeek]: скільки годин на тиждень користувач готовий вчитися. */
+/** Тіло POST /api/v1/generations. [hoursPerWeek]: скільки годин на тиждень користувач готовий вчитися. */
 @Serializable
-data class GenerateRoadmapRequest(
+data class CreateGenerationRequest(
     val goalPrompt: String,
     val knowledgeLevel: KnowledgeLevel,
     val hoursPerWeek: Int,
 )
 
 /**
- * Відповідь POST /api/roadmaps/generate (202) та GET /api/generations/{id}.
+ * Generation з API. Та сама модель у відповідях POST /api/v1/generations (202),
+ * GET /api/v1/generations/{id} і POST /api/v1/generations/{id}/cancel.
  * [roadmapId] з'являється, коли status = Completed; [error] заповнений, коли status = Failed.
- * Назви полів ще треба звірити з контрактом KNU-89.
+ * Інші поля бекенда (goalPrompt, createdAt тощо) нам не потрібні, десеріалізація їх пропускає.
  */
 @Serializable
 data class GenerationDto(
-    val id: String,
+    val generationId: String,
     val status: GenerationStatus,
     val error: String? = null,
     val roadmapId: String? = null,

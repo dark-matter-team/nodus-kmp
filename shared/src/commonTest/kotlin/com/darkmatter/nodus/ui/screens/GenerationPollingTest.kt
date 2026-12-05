@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 
 class GenerationPollingTest {
 
-    private val queued = GenerationDto(id = "g1", status = GenerationStatus.Queued)
+    private val queued = GenerationDto(generationId = "g1", status = GenerationStatus.Queued)
 
     private fun generation(
         status: GenerationStatus,
@@ -171,5 +171,18 @@ class GenerationPollingTest {
         val failure = ApiResult.Error(ErrorKind.Client, 409, "conflict").toStartFailure()
 
         assertEquals(GenerationUiState.Failed(ALREADY_GENERATING), failure)
+    }
+
+    @Test
+    fun rateLimitOnStartGetsItsOwnMessage() = runTest {
+        val failure = ApiResult.Error(ErrorKind.Client, 429, "too many requests").toStartFailure()
+
+        assertEquals(GenerationUiState.Failed(TOO_MANY_REQUESTS), failure)
+    }
+
+    @Test
+    fun queuedStatusIsNotFinishedButCancelledIs() {
+        assertEquals(false, GenerationStatus.Queued.isFinished)
+        assertEquals(true, GenerationStatus.Cancelled.isFinished)
     }
 }
