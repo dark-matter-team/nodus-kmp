@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.min
 
 // Розміри з фреймів "General Onboarding N Dark Mobile" (389×874) і "General Onboarding N Dark" (1512×982)
-private val CompactSizes = OnboardingSizes(
+internal val CompactSizes = OnboardingSizes(
     stepFontSize = 14.sp,
     titleFontSize = 40.sp,
     descriptionFontSize = 12.sp,
@@ -41,7 +41,7 @@ private val CompactSizes = OnboardingSizes(
 private val ExpandedDesignWidth = 1512.dp
 private val ExpandedDesignHeight = 982.dp
 
-private val ExpandedSizes = OnboardingSizes(
+internal val ExpandedSizes = OnboardingSizes(
     stepFontSize = 24.sp,
     titleFontSize = 48.sp,
     descriptionFontSize = 16.sp,

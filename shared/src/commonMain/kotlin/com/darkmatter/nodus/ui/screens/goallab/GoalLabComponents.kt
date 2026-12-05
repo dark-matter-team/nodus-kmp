@@ -211,7 +211,7 @@ internal fun RoadmapCard(
 
 /** Смуга прогресу: доріжка з двох шарів soft-light, як у макеті, і заповнена частина. */
 @Composable
-private fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
+internal fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .height(6.dp)

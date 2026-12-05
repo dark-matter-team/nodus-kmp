@@ -43,9 +43,9 @@ import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 
 // Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
 // квадратні чекбокси. Опису, часу й ресурсів у макеті немає, вони в тому ж стилі
-private val PanelTitle = Color(0xFFAE73F1)
-private val PanelText = Color(0xFFE6DDF8)
-private val PanelMuted = Color(0xFFC5B6EC)
+internal val PanelTitle = Color(0xFFAE73F1)
+internal val PanelText = Color(0xFFE6DDF8)
+internal val PanelMuted = Color(0xFFC5B6EC)
 private val CheckboxFill = Color(0xFFB142C8).copy(alpha = 0.2f)
 private val CheckboxBorder = Color(0xFF582880)
 private val CheckboxMark = Color(0xFFF8F8F8)
