@@ -128,6 +128,8 @@ fun AppNavHost(
                         popUpTo<ForgotPasswordRoute> { inclusive = true }
                     }
                 },
+                // Код уже перевірено, тож повертаємось одразу на вхід, а не до введення коду
+                onBack = { navController.popBackStack<LoginRoute>(inclusive = false) },
             )
         }
 
