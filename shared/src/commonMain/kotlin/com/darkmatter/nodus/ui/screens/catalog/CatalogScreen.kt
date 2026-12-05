@@ -23,10 +23,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -80,17 +86,35 @@ private val DescriptionLight = Color(0xFFBE64EA)
  * "Community & Roadmaps": пошук, стрічка публічних дерев і перегляд дерева на полотні лише для читання.
  * Leaderboard, рейтинг і XP з макета в Icebox, тож їх нема. На телефоні перегляд відкривається
  * замість стрічки, на широкому екрані стоїть праворуч від неї.
+ * "Clone to my Space" копіює дерево в акаунт і відкриває копію через [onOpenRoadmap].
  */
 @Composable
 fun CatalogScreen(
+    onOpenRoadmap: (roadmapId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CatalogViewModel = viewModel { CatalogViewModel() },
 ) {
     val state by viewModel.uiState.collectAsState()
     val query by viewModel.query.collectAsState()
     val preview by viewModel.preview.collectAsState()
+    val clone by viewModel.clone.collectAsState()
     val isDark = LocalThemeState.current.isDark
     val palette = if (isDark) GoalLabPalette.Dark else GoalLabPalette.Light
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Копія вже в акаунті: одразу відкриваємо її на полотні, у Goal Lab вона теж з'явиться
+    LaunchedEffect(clone.clonedRoadmapId) {
+        clone.clonedRoadmapId?.let {
+            viewModel.onClonedRoadmapOpened()
+            onOpenRoadmap(it)
+        }
+    }
+    LaunchedEffect(clone.error) {
+        clone.error?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onCloneErrorShown()
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wide = maxWidth >= WideLayout
@@ -109,6 +133,8 @@ fun CatalogScreen(
                     state = preview,
                     palette = palette,
                     isDark = isDark,
+                    cloningId = clone.cloningId,
+                    onClone = viewModel::cloneRoadmap,
                     onRetry = viewModel::retryPreview,
                     onClose = viewModel::closePreview,
                     modifier = m,
@@ -120,7 +146,9 @@ fun CatalogScreen(
                     palette = palette,
                     hasQuery = query.isNotBlank(),
                     selectedId = preview.selectedId(),
+                    cloningId = clone.cloningId,
                     onView = viewModel::openPreview,
+                    onClone = viewModel::cloneRoadmap,
                     onRetry = viewModel::retry,
                     framed = wide,
                     modifier = m,
@@ -139,6 +167,7 @@ fun CatalogScreen(
                 }
             }
         }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -203,7 +232,9 @@ private fun Feed(
     palette: GoalLabPalette,
     hasQuery: Boolean,
     selectedId: String?,
+    cloningId: String?,
     onView: (String) -> Unit,
+    onClone: (String) -> Unit,
     onRetry: () -> Unit,
     framed: Boolean,
     modifier: Modifier = Modifier,
@@ -234,7 +265,14 @@ private fun Feed(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(state.roadmaps, key = { it.id }) { roadmap ->
-                                PublicTreeCard(roadmap, palette, selected = roadmap.id == selectedId, onView = { onView(roadmap.id) })
+                                PublicTreeCard(
+                                    roadmap = roadmap,
+                                    palette = palette,
+                                    selected = roadmap.id == selectedId,
+                                    cloningId = cloningId,
+                                    onView = { onView(roadmap.id) },
+                                    onClone = { onClone(roadmap.id) },
+                                )
                             }
                         }
                     }
@@ -252,7 +290,9 @@ private fun PublicTreeCard(
     roadmap: PublicRoadmapSummaryDto,
     palette: GoalLabPalette,
     selected: Boolean,
+    cloningId: String?,
     onView: () -> Unit,
+    onClone: () -> Unit,
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,6 +319,15 @@ private fun PublicTreeCard(
                     Text(hoursPerWeekLabel(it), style = goalLabTextStyle(palette.cardText, 13.sp, FontWeight.Medium))
                 }
             }
+            CloneButton(
+                text = "Clone to my Space",
+                palette = palette,
+                cloning = cloningId == roadmap.id,
+                enabled = cloningId == null,
+                onClick = onClone,
+                height = 30.dp,
+                fontSize = 14.sp,
+            )
             PillButton(
                 text = "View",
                 fill = SolidColor(palette.pillFill),
@@ -298,6 +347,8 @@ private fun PreviewPanel(
     state: PreviewUiState,
     palette: GoalLabPalette,
     isDark: Boolean,
+    cloningId: String?,
+    onClone: (String) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -317,7 +368,14 @@ private fun PreviewPanel(
                         ErrorMessage(state.message, palette, onRetry)
                         CloseButton(palette, onClose, Modifier.padding(top = 12.dp).width(160.dp))
                     }
-                    is PreviewUiState.Loaded -> PreviewContent(state.roadmap, palette, isDark, onClose)
+                    is PreviewUiState.Loaded -> PreviewContent(
+                        roadmap = state.roadmap,
+                        palette = palette,
+                        isDark = isDark,
+                        cloningId = cloningId,
+                        onClone = { onClone(state.roadmap.id) },
+                        onClose = onClose,
+                    )
                 }
             }
         }
@@ -329,6 +387,8 @@ private fun PreviewContent(
     roadmap: PublicRoadmapFullDto,
     palette: GoalLabPalette,
     isDark: Boolean,
+    cloningId: String?,
+    onClone: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -377,8 +437,45 @@ private fun PreviewContent(
                 )
             }
         }
+        CloneButton(
+            text = "CLONE TO MY SPACE",
+            palette = palette,
+            cloning = cloningId == roadmap.id,
+            enabled = cloningId == null,
+            onClick = onClone,
+            height = 44.dp,
+            fontSize = 20.sp,
+        )
         CloseButton(palette, onClose, Modifier.fillMaxWidth())
     }
+}
+
+/** Фіолетова кнопка з макета; поки йде копіювання, на ній крутиться індикатор. */
+@Composable
+private fun CloneButton(
+    text: String,
+    palette: GoalLabPalette,
+    cloning: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    height: Dp,
+    fontSize: TextUnit,
+) {
+    PillButton(
+        text = text,
+        fill = palette.accentFill,
+        textColor = palette.accentText,
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        height = height,
+        fontSize = fontSize,
+        leading = if (cloning) {
+            { CircularProgressIndicator(Modifier.size(fontSize.value.dp), color = palette.accentText, strokeWidth = 2.dp) }
+        } else {
+            null
+        },
+    )
 }
 
 /** Біла плашка рівня з макета (Khand, чорний текст). */

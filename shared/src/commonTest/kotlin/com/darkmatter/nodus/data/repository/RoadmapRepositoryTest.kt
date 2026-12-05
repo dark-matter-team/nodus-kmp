@@ -235,4 +235,26 @@ class RoadmapRepositoryTest {
 
         assertEquals(ApiResult.Error(ErrorKind.Client, 404, "Public roadmap not found"), result)
     }
+
+    @Test
+    fun cloneReturnsNewPrivateRoadmapId() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(ok, """{"newRoadmapId":"r-copy"}""") }
+
+        val result = env.roadmapRepository.clonePublicRoadmap("p1")
+
+        assertEquals(ApiResult.Success("r-copy"), result)
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("/api/public-roadmaps/p1/clone", request.url.encodedPath)
+        assertEquals("Bearer ${ApiTestEnvironment.TEST_TOKEN}", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun cloneOfMissingRoadmapKeepsBackendText() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(HttpStatusCode.NotFound, errorJson("Public roadmap not found")) }
+
+        val result = env.roadmapRepository.clonePublicRoadmap("gone")
+
+        assertEquals(ApiResult.Error(ErrorKind.Client, 404, "Public roadmap not found"), result)
+    }
 }

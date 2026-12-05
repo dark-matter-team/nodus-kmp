@@ -34,3 +34,7 @@ data class PublicRoadmapFullDto(
     val clonesCount: Int = 0,
     val nodes: List<NodeDto> = emptyList(),
 )
+
+/** POST /api/public-roadmaps/{id}/clone: id нового приватного дерева в акаунті користувача. */
+@Serializable
+data class CloneRoadmapResponse(val newRoadmapId: String)

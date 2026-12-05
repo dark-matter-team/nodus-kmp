@@ -21,6 +21,9 @@ class RoadmapRepository(private val api: RoadmapApi) {
 
     suspend fun getPublicRoadmap(id: String): ApiResult<PublicRoadmapFullDto> = apiCall { api.getPublicRoadmap(id) }
 
+    /** Повертає id нового приватного дерева. */
+    suspend fun clonePublicRoadmap(id: String): ApiResult<String> = apiCall { api.clonePublicRoadmap(id).newRoadmapId }
+
     /** Генерує дерево під ціль і одразу зберігає його в акаунті користувача. */
     suspend fun generateRoadmap(
         goal: String,

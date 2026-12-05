@@ -162,7 +162,7 @@ private fun TabContent(
     Box(modifier = modifier) {
         when (tab) {
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
-            ShellTab.StarMap -> CatalogScreen()
+            ShellTab.StarMap -> CatalogScreen(onOpenRoadmap = onOpenRoadmap)
             ShellTab.Focus -> Text("Focus (заглушка)")
             ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel)
         }

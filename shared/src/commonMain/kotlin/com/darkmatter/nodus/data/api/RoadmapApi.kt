@@ -1,5 +1,6 @@
 package com.darkmatter.nodus.data.api
 
+import com.darkmatter.nodus.data.model.CloneRoadmapResponse
 import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
@@ -35,6 +36,10 @@ class RoadmapApi(private val client: HttpClient) {
 
     suspend fun getPublicRoadmap(id: String): PublicRoadmapFullDto =
         client.get("/api/public-roadmaps/$id").body()
+
+    /** Копія публічного дерева в акаунт (Bearer): корінь Available, решта Locked, прогрес з нуля. */
+    suspend fun clonePublicRoadmap(id: String): CloneRoadmapResponse =
+        client.post("/api/public-roadmaps/$id/clone").body()
 
     /** Генерація через ШІ триває довше за звичайні 15 с, тому тайм-аут для неї окремий. */
     suspend fun generateRoadmap(request: GenerateRoadmapRequest): RoadmapFullDto =

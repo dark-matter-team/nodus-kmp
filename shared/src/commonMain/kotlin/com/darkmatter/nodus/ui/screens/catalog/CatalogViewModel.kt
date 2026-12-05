@@ -44,6 +44,16 @@ sealed interface PreviewUiState {
     data class Loaded(val roadmap: PublicRoadmapFullDto) : PreviewUiState
 }
 
+/**
+ * Клонування: [cloningId] публічне дерево, яке зараз копіюється (кнопки вимкнені),
+ * [clonedRoadmapId] нове приватне дерево, яке екран має відкрити, [error] текст для снекбара.
+ */
+data class CloneUiState(
+    val cloningId: String? = null,
+    val clonedRoadmapId: String? = null,
+    val error: String? = null,
+)
+
 /** Стрічка публічних дерев (GET /api/public-roadmaps?search=) і перегляд одного (GET /api/public-roadmaps/{id}). */
 @OptIn(FlowPreview::class)
 class CatalogViewModel(
@@ -58,6 +68,9 @@ class CatalogViewModel(
 
     private val _preview = MutableStateFlow<PreviewUiState>(PreviewUiState.None)
     val preview: StateFlow<PreviewUiState> = _preview.asStateFlow()
+
+    private val _clone = MutableStateFlow(CloneUiState())
+    val clone: StateFlow<CloneUiState> = _clone.asStateFlow()
 
     // Кожен Retry повторює запит з тим самим текстом пошуку
     private val retries = MutableStateFlow(0)
@@ -107,6 +120,26 @@ class CatalogViewModel(
         previewJob?.cancel()
         _preview.value = PreviewUiState.None
     }
+
+    /** Одне клонування за раз: повторний тап не створить другу копію. */
+    fun cloneRoadmap(id: String) {
+        if (_clone.value.cloningId != null) return
+        _clone.update { it.copy(cloningId = id) }
+        viewModelScope.launch {
+            when (val result = repository.clonePublicRoadmap(id)) {
+                is ApiResult.Success -> _clone.update { it.copy(cloningId = null, clonedRoadmapId = result.data) }
+                is ApiResult.Error -> {
+                    val message = result.userMessage()
+                    _clone.update { it.copy(cloningId = null, error = message) }
+                }
+            }
+        }
+    }
+
+    /** Екран уже відкрив нове дерево; після повернення в каталог воно не відкриється вдруге. */
+    fun onClonedRoadmapOpened() = _clone.update { it.copy(clonedRoadmapId = null) }
+
+    fun onCloneErrorShown() = _clone.update { it.copy(error = null) }
 
     private suspend fun search(query: String) {
         _uiState.update { if (it is CatalogUiState.Content) it.copy(searching = true) else CatalogUiState.Loading }
