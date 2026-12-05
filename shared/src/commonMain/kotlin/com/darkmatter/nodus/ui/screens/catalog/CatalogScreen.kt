@@ -1,6 +1,5 @@
 package com.darkmatter.nodus.ui.screens.catalog
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -57,8 +54,10 @@ import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import com.darkmatter.nodus.ui.theme.nebulaFill
 import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_search
 import nodus.shared.generated.resources.nebula_stars
 import org.jetbrains.compose.resources.imageResource
+import org.jetbrains.compose.resources.painterResource
 
 // Від цієї ширини стрічка і перегляд стоять поруч, як у "Desktop Public Roadmaps L"
 private val WideLayout = 900.dp
@@ -173,7 +172,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SearchIcon(Header)
+        Icon(painterResource(Res.drawable.ic_search), contentDescription = null, tint = Header, modifier = Modifier.size(22.dp))
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,
@@ -189,19 +188,6 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
                 }
             },
         )
-    }
-}
-
-/** Лупа з макета: коло і ручка. */
-@Composable
-private fun SearchIcon(color: Color) {
-    Canvas(Modifier.size(20.dp)) {
-        val stroke = 2.dp.toPx()
-        val radius = size.minDimension * 0.32f
-        val center = Offset(size.width * 0.4f, size.height * 0.4f)
-        drawCircle(color, radius, center, style = Stroke(stroke))
-        val start = center + Offset(radius * 0.72f, radius * 0.72f)
-        drawLine(color, start, Offset(size.width * 0.92f, size.height * 0.92f), stroke, StrokeCap.Round)
     }
 }
 

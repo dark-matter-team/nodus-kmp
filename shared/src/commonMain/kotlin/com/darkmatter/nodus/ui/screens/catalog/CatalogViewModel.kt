@@ -8,11 +8,16 @@ import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.repository.RoadmapRepository
 import com.darkmatter.nodus.ui.common.userMessage
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -40,6 +45,7 @@ sealed interface PreviewUiState {
 }
 
 /** Стрічка публічних дерев (GET /api/public-roadmaps?search=) і перегляд одного (GET /api/public-roadmaps/{id}). */
+@OptIn(FlowPreview::class)
 class CatalogViewModel(
     private val repository: RoadmapRepository = AppContainer.roadmapRepository,
 ) : ViewModel() {
@@ -53,23 +59,30 @@ class CatalogViewModel(
     private val _preview = MutableStateFlow<PreviewUiState>(PreviewUiState.None)
     val preview: StateFlow<PreviewUiState> = _preview.asStateFlow()
 
-    private var searchJob: Job? = null
+    // Кожен Retry повторює запит з тим самим текстом пошуку
+    private val retries = MutableStateFlow(0)
     private var previewJob: Job? = null
 
     init {
-        search(debounce = false)
+        viewModelScope.launch {
+            _query
+                .map { it.trim() }
+                .distinctUntilChanged()
+                // Пошук іде на бекенд після паузи у введенні; перший запит і очищений пошук одразу
+                .debounce { if (it.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
+                .combine(retries) { query, _ -> query }
+                // Новий текст скасовує запит, що ще йде, тож старі результати не перезапишуть нові
+                .collectLatest(::search)
+        }
     }
 
-    /** Пошук іде на бекенд після паузи у введенні, щоб не слати запит на кожну літеру. */
     fun onQueryChange(value: String) {
-        if (value == _query.value) return
         _query.value = value
-        search(debounce = true)
     }
 
     fun retry() {
         _uiState.value = CatalogUiState.Loading
-        search(debounce = false)
+        retries.update { it + 1 }
     }
 
     fun openPreview(id: String) {
@@ -95,16 +108,11 @@ class CatalogViewModel(
         _preview.value = PreviewUiState.None
     }
 
-    private fun search(debounce: Boolean) {
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
-            _uiState.update { if (it is CatalogUiState.Content) it.copy(searching = true) else CatalogUiState.Loading }
-            val search = _query.value.trim().takeIf { it.isNotEmpty() }
-            _uiState.value = when (val result = repository.getPublicRoadmaps(search = search)) {
-                is ApiResult.Success -> CatalogUiState.Content(result.data)
-                is ApiResult.Error -> CatalogUiState.Error(result.userMessage())
-            }
+    private suspend fun search(query: String) {
+        _uiState.update { if (it is CatalogUiState.Content) it.copy(searching = true) else CatalogUiState.Loading }
+        _uiState.value = when (val result = repository.getPublicRoadmaps(search = query.takeIf { it.isNotEmpty() })) {
+            is ApiResult.Success -> CatalogUiState.Content(result.data)
+            is ApiResult.Error -> CatalogUiState.Error(result.userMessage())
         }
     }
 
