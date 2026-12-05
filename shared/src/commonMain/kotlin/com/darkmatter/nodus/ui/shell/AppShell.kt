@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.darkmatter.nodus.ui.screens.CatalogScreen
+import com.darkmatter.nodus.ui.screens.GenerationScreen
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
@@ -143,7 +144,7 @@ private fun TabContent(
 ) {
     Box(modifier = modifier) {
         when (tab) {
-            ShellTab.GoalLab -> Text("Goal Lab (заглушка)")
+            ShellTab.GoalLab -> GenerationScreen(onRoadmapReady = { /* TODO: open the tree */ })
             ShellTab.StarMap -> CatalogScreen(onOpenSettings = onOpenSettings)
             ShellTab.Focus -> Text("Focus (заглушка)")
             ShellTab.Profile -> Text("Profile (заглушка)")

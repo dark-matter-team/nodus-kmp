@@ -1,7 +1,10 @@
+
 package com.darkmatter.nodus.data.repository
 
 import com.darkmatter.nodus.core.network.ApiResult
 import com.darkmatter.nodus.core.network.ErrorKind
+import com.darkmatter.nodus.data.model.GenerationDto
+import com.darkmatter.nodus.data.model.GenerationStatus
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.NodeCategory
 import com.darkmatter.nodus.data.model.NodeStatus
@@ -83,19 +86,61 @@ class RoadmapRepositoryTest {
     }
 
     @Test
-    fun generateSendsGoalLevelAndTime() = runBlocking {
-        val env = ApiTestEnvironment { FakeResponse(ok, roadmapJson("r1", nodeJson("n1"))) }
+    fun startGenerationSendsGoalLevelAndHoursPerWeek() = runBlocking {
+        val env = ApiTestEnvironment {
+            FakeResponse(HttpStatusCode.Accepted, """{"id":"g1","status":"Queued"}""")
+        }
 
-        val result = env.roadmapRepository.generateRoadmap(" Learn Python ", KnowledgeLevel.Intermediate, "1 hour a day")
+        val result = env.roadmapRepository.startGeneration(" Learn Python ", KnowledgeLevel.Intermediate, 7)
 
-        assertIs<ApiResult.Success<*>>(result)
+        val generation = assertIs<ApiResult.Success<GenerationDto>>(result).data
+        assertEquals("g1", generation.id)
+        assertEquals(GenerationStatus.Queued, generation.status)
         val request = env.engine.requests.single()
         assertEquals(HttpMethod.Post, request.method)
         assertEquals("/api/roadmaps/generate", request.url.encodedPath)
         val body = Json.parseToJsonElement(request.bodyText()).jsonObject
         assertEquals("Learn Python", body["goalPrompt"]?.jsonPrimitive?.content)
         assertEquals("Intermediate", body["knowledgeLevel"]?.jsonPrimitive?.content)
-        assertEquals("1 hour a day", body["timeCommitment"]?.jsonPrimitive?.content)
+        assertEquals("7", body["hoursPerWeek"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun startGenerationWhileAnotherIsActiveReturnsConflict() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(HttpStatusCode.Conflict, errorJson("Генерація вже триває")) }
+
+        val result = env.roadmapRepository.startGeneration("Learn Python", KnowledgeLevel.Beginner, 5)
+
+        assertEquals(ApiResult.Error(ErrorKind.Client, 409, "Генерація вже триває"), result)
+    }
+
+    @Test
+    fun completedGenerationHasRoadmapId() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(ok, """{"id":"g1","status":"Completed","roadmapId":"r1"}""") }
+
+        val result = env.roadmapRepository.getGeneration("g1")
+
+        val generation = assertIs<ApiResult.Success<GenerationDto>>(result).data
+        assertEquals(GenerationStatus.Completed, generation.status)
+        assertEquals(true, generation.status.isFinished)
+        assertEquals("r1", generation.roadmapId)
+        assertNull(generation.error)
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Get, request.method)
+        assertEquals("/api/generations/g1", request.url.encodedPath)
+    }
+
+    @Test
+    fun failedGenerationHasErrorText() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(ok, """{"id":"g1","status":"Failed","error":"AI timeout"}""") }
+
+        val result = env.roadmapRepository.getGeneration("g1")
+
+        val generation = assertIs<ApiResult.Success<GenerationDto>>(result).data
+        assertEquals(GenerationStatus.Failed, generation.status)
+        assertEquals(true, generation.status.isFinished)
+        assertEquals("AI timeout", generation.error)
+        assertNull(generation.roadmapId)
     }
 
     @Test
