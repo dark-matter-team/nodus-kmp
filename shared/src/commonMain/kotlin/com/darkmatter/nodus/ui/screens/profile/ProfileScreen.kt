@@ -35,9 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.darkmatter.nodus.data.model.UserDto
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
@@ -295,7 +298,7 @@ private fun ProfileCard(
 @Composable
 private fun AccountCard(user: UserDto, palette: ProfilePalette, wide: Boolean) {
     ProfileCard(palette.accountFill) {
-        Avatar(size = if (wide) 120.dp else 76.dp, palette = palette)
+        Avatar(avatarUrl = user.avatarUrl, size = if (wide) 120.dp else 76.dp, palette = palette)
         Text(
             text = user.nickname,
             style = goalLabTextStyle(palette.nickname, 32.sp),
@@ -320,15 +323,17 @@ private fun AccountCard(user: UserDto, palette: ProfilePalette, wide: Boolean) {
     }
 }
 
-/** Кругла аватарка з контуром людини; фото профілю бекенд поки не віддає. */
+/**
+ * Кругла аватарка: фото з avatarUrl (у Google-акаунтів воно є) через Coil, а поки воно вантажиться,
+ * не завантажилось чи його нема, видно контур людини з макета.
+ */
 @Composable
-private fun Avatar(size: Dp, palette: ProfilePalette) {
+private fun Avatar(avatarUrl: String?, size: Dp, palette: ProfilePalette) {
     Box(
         modifier = Modifier
             .size(size)
             .outerShadow(CircleShape, DropShadow)
-            .background(palette.avatarFill, CircleShape)
-            .border(2.dp, palette.avatarLine, CircleShape),
+            .background(palette.avatarFill, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -337,6 +342,15 @@ private fun Avatar(size: Dp, palette: ProfilePalette) {
             tint = palette.avatarLine,
             modifier = Modifier.size(size * 0.55f),
         )
+        if (!avatarUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = avatarUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().clip(CircleShape),
+            )
+        }
+        Box(Modifier.matchParentSize().border(2.dp, palette.avatarLine, CircleShape))
     }
 }
 
