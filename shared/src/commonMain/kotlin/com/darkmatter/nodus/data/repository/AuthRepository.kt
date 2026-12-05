@@ -53,6 +53,13 @@ class AuthRepository(
 
     fun logout() = sessionManager.endSession()
 
+    /** Після видалення акаунта токен уже нічого не відкриває, тож сесія завершується одразу. */
+    suspend fun deleteAccount(): ApiResult<Unit> {
+        val result = apiCall { api.deleteAccount() }
+        if (result is ApiResult.Success) sessionManager.endSession()
+        return result
+    }
+
     /** Успішна відповідь з токеном одразу відкриває сесію. */
     private suspend fun authCall(block: suspend () -> AuthResponse): ApiResult<UserDto> =
         when (val result = apiCall(block)) {

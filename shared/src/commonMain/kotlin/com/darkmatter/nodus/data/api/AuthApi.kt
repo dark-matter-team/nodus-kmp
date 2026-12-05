@@ -11,6 +11,7 @@ import com.darkmatter.nodus.data.model.UserDto
 import com.darkmatter.nodus.data.model.VerifyResetCodeRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -39,4 +40,9 @@ class AuthApi(private val client: HttpClient) {
     /** Захищений ендпоінт: потребує заголовка Authorization: Bearer. */
     suspend fun getCurrentUser(): UserDto =
         client.get("/api/users/me").body()
+
+    /** Видаляє акаунт разом з усіма деревами; бекенд відповідає 204. */
+    suspend fun deleteAccount() {
+        client.delete("/api/users/me")
+    }
 }

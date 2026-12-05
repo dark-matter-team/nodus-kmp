@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,8 +42,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.ui.screens.CatalogScreen
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
+import com.darkmatter.nodus.ui.screens.profile.ProfileScreen
+import com.darkmatter.nodus.ui.screens.profile.ProfileUiState
+import com.darkmatter.nodus.ui.screens.profile.ProfileViewModel
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
@@ -92,12 +97,15 @@ private val LightPalette = ShellPalette(
 
 @Composable
 fun AppShell(
-    onOpenSettings: () -> Unit,
     onOpenRoadmap: (roadmapId: String) -> Unit,
     onNewGoal: (() -> Unit)?,
+    // Один профіль на всю оболонку: нікнейм у бічному меню й вкладка Profile без повторного запиту
+    profileViewModel: ProfileViewModel = viewModel { ProfileViewModel() },
 ) {
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
     var selectedTab by rememberSaveable { mutableStateOf(ShellTab.GoalLab) }
+    val profileState by profileViewModel.uiState.collectAsState()
+    val onOpenSettings = { selectedTab = ShellTab.Profile }
     // Тему беремо з CompositionLocal, який надає App(): AppNavHost про тему нічого не знає
     val themeState = LocalThemeState.current
     val isDarkTheme = themeState.isDark
@@ -116,7 +124,7 @@ fun AppShell(
                         onSelect = { selectedTab = it },
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = themeState.toggle,
-                        username = "USERNAME", // TODO: підставити ім'я з GET /api/users/me, коли буде API-клієнт
+                        username = (profileState as? ProfileUiState.Content)?.user?.nickname.orEmpty(),
                         palette = palette,
                     )
                     TabContent(
@@ -124,6 +132,7 @@ fun AppShell(
                         onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
+                        profileViewModel = profileViewModel,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
@@ -135,6 +144,7 @@ fun AppShell(
                         onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
+                        profileViewModel = profileViewModel,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     BottomBar(selected = selectedTab, onSelect = { selectedTab = it }, palette = palette)
@@ -150,6 +160,7 @@ private fun TabContent(
     onOpenSettings: () -> Unit,
     onOpenRoadmap: (String) -> Unit,
     onNewGoal: (() -> Unit)?,
+    profileViewModel: ProfileViewModel,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -157,7 +168,7 @@ private fun TabContent(
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
             ShellTab.StarMap -> CatalogScreen(onOpenSettings = onOpenSettings)
             ShellTab.Focus -> Text("Focus (заглушка)")
-            ShellTab.Profile -> Text("Profile (заглушка)")
+            ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel)
         }
     }
 }
