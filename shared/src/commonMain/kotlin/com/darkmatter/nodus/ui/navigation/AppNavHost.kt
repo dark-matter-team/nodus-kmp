@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.darkmatter.nodus.core.di.AppContainer
+import com.darkmatter.nodus.ui.screens.GenerationScreen
 import com.darkmatter.nodus.core.session.SessionManager
 import com.darkmatter.nodus.data.storage.OnboardingStorage
 import com.darkmatter.nodus.ui.onboarding.OnboardingScreen
@@ -20,6 +21,7 @@ import com.darkmatter.nodus.ui.screens.auth.NewPasswordScreen
 import com.darkmatter.nodus.ui.screens.auth.PasswordChangedScreen
 import com.darkmatter.nodus.ui.screens.auth.RegisterScreen
 import com.darkmatter.nodus.ui.screens.auth.VerifyCodeScreen
+import com.darkmatter.nodus.ui.screens.roadmap.RoadmapScreen
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import com.darkmatter.nodus.ui.shell.AppShell
@@ -76,7 +78,30 @@ fun AppNavHost(
             )
         }
         composable<MainRoute> {
-            AppShell(onOpenSettings = { navController.navigate(SettingsRoute) })
+            AppShell(
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenRoadmap = { roadmapId -> navController.navigate(RoadmapRoute(roadmapId)) },
+                onNewGoal = { navController.navigate(GenerationRoute) },
+            )
+        }
+
+        composable<GenerationRoute> {
+            GenerationScreen(
+                onRoadmapReady = { roadmapId ->
+                    // Дерево готове: відкриваємо його і прибираємо форму зі стеку,
+                    // щоб "Назад" з дерева вів у список цілей, а не в стару форму.
+                    navController.navigate(RoadmapRoute(roadmapId)) {
+                        popUpTo<GenerationRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<RoadmapRoute> { entry ->
+            RoadmapScreen(
+                roadmapId = entry.toRoute<RoadmapRoute>().roadmapId,
+                onBack = { navController.popBackStack() },
+            )
         }
 
 

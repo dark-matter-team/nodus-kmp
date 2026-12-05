@@ -62,4 +62,21 @@ object NodusColors {
     val AccentButtonFillBottomCompact = Color(0xFFE6E1FF).copy(alpha = 0.47f)
     val AccentButtonFillBottomExpanded = Color(0xFF5F0077).copy(alpha = 0.47f)
     val AccentButtonFillTop = Color(0xFF7B67DF).copy(alpha = 0.47f)
+
+    // Зірки полотна з макета "Frame 2" (нижній ряд, для темного фону): контур і світла середина.
+    // Active: вузол, відкритий зараз (доступний і вибраний)
+    val StarCompletedBorder = Color(0xFFEC89EE)
+    val StarCompletedFill = Color(0xFFFECCFF)
+    val StarCompletedMark = Color(0xFFB600B9)
+    val StarActiveBorder = Color(0xFF9327C9)
+    val StarActiveFill = Color(0xFFFDFBFF)
+    val StarAvailableBorder = Color(0xFF669EE8)
+    val StarAvailableFill = Color(0xFFFDFBFF)
+    val StarLockedBorder = Color(0xFF6A7481)
+    val StarLockedFill = Color(0xFFEEEEEE)
+    // Ребра й підписи полотна: макета ще немає, взято з ілюстрації онбордингу
+    val TreeEdge = Color(0xFFB8B4FF).copy(alpha = 0.7f)
+    val TreeEdgeLocked = Color(0xFF5A5F9E).copy(alpha = 0.5f)
+    val TreeLabel = StartLabel
+    val TreeLabelLocked = Color(0xFF7F7FB5)
 }
