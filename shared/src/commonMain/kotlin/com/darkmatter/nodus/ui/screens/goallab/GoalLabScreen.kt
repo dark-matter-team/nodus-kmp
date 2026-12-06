@@ -74,6 +74,13 @@ fun GoalLabScreen(
             viewModel.onActionErrorShown()
         }
     }
+    val notice = (state as? GoalLabUiState.Content)?.notice
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            snackbarHostState.showSnackbar(notice)
+            viewModel.onNoticeShown()
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wide = maxWidth >= WideLayout
@@ -92,6 +99,7 @@ fun GoalLabScreen(
                         onArchive = viewModel::archive,
                         onRestore = viewModel::restore,
                         onDelete = { pendingDelete = it },
+                        onPublish = viewModel::openPublish,
                         onToggleArchive = viewModel::onToggleArchive,
                         onNewGoal = onNewGoal,
                     )
@@ -109,6 +117,18 @@ fun GoalLabScreen(
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },
+        )
+    }
+
+    val content = state as? GoalLabUiState.Content
+    val publish = content?.publish
+    val publishing = publish?.let { p -> content.roadmaps.firstOrNull { it.id == p.roadmapId } }
+    if (publish != null && publishing != null) {
+        PublishDialog(
+            roadmap = publishing,
+            state = publish,
+            onPublish = viewModel::publish,
+            onDismiss = viewModel::closePublish,
         )
     }
 }
@@ -144,6 +164,7 @@ private fun RoadmapGrid(
     onArchive: (String) -> Unit,
     onRestore: (String) -> Unit,
     onDelete: (RoadmapSummaryDto) -> Unit,
+    onPublish: (String) -> Unit,
     onToggleArchive: () -> Unit,
     onNewGoal: (() -> Unit)?,
 ) {
@@ -162,7 +183,24 @@ private fun RoadmapGrid(
             fullWidth("empty") { EmptyActive(palette, onNewGoal) }
         }
         items(state.activeRoadmaps, key = { it.id }) { roadmap ->
-            RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds) { enabled ->
+            RoadmapCard(
+                roadmap = roadmap,
+                palette = palette,
+                busy = roadmap.id in state.busyIds,
+                detailsAction = { enabled ->
+                    // Опубліковане дерево можна оновити в каталозі тим самим діалогом
+                    PillButton(
+                        text = if (roadmap.isPublic) "Published" else "Publish",
+                        fill = if (roadmap.isPublic) SolidColor(palette.pillFill) else palette.accentFill,
+                        textColor = if (roadmap.isPublic) palette.pillText else palette.accentText,
+                        enabled = enabled,
+                        onClick = { onPublish(roadmap.id) },
+                        modifier = Modifier.padding(start = 12.dp),
+                        height = 26.dp,
+                        fontSize = 13.sp,
+                    )
+                },
+            ) { enabled ->
                 PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
                 PillButton("Archive", SolidColor(palette.pillFill), palette.pillText, enabled, { onArchive(roadmap.id) }, Modifier.weight(1f))
                 PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))

@@ -23,12 +23,15 @@ sealed interface GoalLabUiState {
     /**
      * [busyIds]: дерева, для яких зараз іде архівування чи видалення (їхні кнопки вимкнені).
      * [actionError]: текст помилки дії для снекбара, після показу скидається.
+     * [publish]: відкритий діалог публікації. [notice]: повідомлення про успіх для снекбара.
      */
     data class Content(
         val roadmaps: List<RoadmapSummaryDto>,
         val archiveExpanded: Boolean = false,
         val busyIds: Set<String> = emptySet(),
         val actionError: String? = null,
+        val publish: PublishState? = null,
+        val notice: String? = null,
     ) : GoalLabUiState {
         // Active Trees показує і завершені: в архіві лише те, що користувач прибрав сам
         val activeRoadmaps: List<RoadmapSummaryDto> get() = roadmaps.filter { it.status != RoadmapStatus.Archived }
@@ -38,8 +41,22 @@ sealed interface GoalLabUiState {
             copy(roadmaps = roadmaps.map { if (it.id == id) it.copy(status = status) else it })
 
         fun without(id: String): Content = copy(roadmaps = roadmaps.filterNot { it.id == id })
+
+        /** Після публікації дерево позначене публічним, а назва й рівень такі, як у формі. */
+        fun published(id: String, form: PublishForm): Content = copy(
+            roadmaps = roadmaps.map {
+                if (it.id == id) it.copy(isPublic = true, title = form.title.trim(), knowledgeLevel = form.level) else it
+            },
+        )
     }
 }
+
+/** Діалог публікації дерева [roadmapId]: [inProgress] запит іде, [error] текст під полями. */
+data class PublishState(
+    val roadmapId: String,
+    val inProgress: Boolean = false,
+    val error: String? = null,
+)
 
 class GoalLabViewModel(
     private val repository: RoadmapRepository = AppContainer.roadmapRepository,
@@ -80,6 +97,34 @@ class GoalLabViewModel(
     fun delete(id: String) = runAction(id, request = { repository.deleteRoadmap(id) }) { it.without(id) }
 
     fun onActionErrorShown() = updateContent { it.copy(actionError = null) }
+
+    fun openPublish(id: String) = updateContent { if (it.publish == null) it.copy(publish = PublishState(id)) else it }
+
+    /** Поки запит іде, діалог не закривається: інакше результат прийде вже без нього. */
+    fun closePublish() = updateContent { if (it.publish?.inProgress == true) it else it.copy(publish = null) }
+
+    fun publish(form: PublishForm) {
+        val state = (_uiState.value as? GoalLabUiState.Content)?.publish ?: return
+        if (state.inProgress) return
+        form.titleError()?.let { error ->
+            updateContent { it.copy(publish = state.copy(error = error)) }
+            return
+        }
+        updateContent { it.copy(publish = state.copy(inProgress = true, error = null)) }
+        viewModelScope.launch {
+            when (val result = repository.publishRoadmap(state.roadmapId, form.toRequest())) {
+                is ApiResult.Success -> updateContent {
+                    it.published(state.roadmapId, form).copy(publish = null, notice = "Published to the catalog")
+                }
+                is ApiResult.Error -> {
+                    val message = result.userMessage()
+                    updateContent { it.copy(publish = state.copy(inProgress = false, error = message)) }
+                }
+            }
+        }
+    }
+
+    fun onNoticeShown() = updateContent { it.copy(notice = null) }
 
     private fun changeStatus(id: String, status: RoadmapStatus) =
         runAction(id, request = { repository.updateRoadmapStatus(id, status) }) { it.withStatus(id, status) }

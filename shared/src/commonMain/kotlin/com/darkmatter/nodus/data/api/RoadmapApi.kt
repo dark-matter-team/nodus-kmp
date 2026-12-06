@@ -3,6 +3,7 @@ package com.darkmatter.nodus.data.api
 import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
+import com.darkmatter.nodus.data.model.PublishRoadmapRequest
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -55,6 +56,9 @@ class RoadmapApi(private val client: HttpClient) {
     suspend fun deleteRoadmap(id: String) {
         client.delete("/api/roadmaps/$id")
     }
+
+    suspend fun publishRoadmap(id: String, request: PublishRoadmapRequest): PublicRoadmapSummaryDto =
+        client.post("/api/roadmaps/$id/publish") { setBody(request) }.body()
 
     private companion object {
         const val GENERATION_TIMEOUT_MS = 120_000L

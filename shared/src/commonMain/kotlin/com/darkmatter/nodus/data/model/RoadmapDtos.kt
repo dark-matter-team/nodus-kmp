@@ -24,6 +24,19 @@ data class GenerateRoadmapRequest(
 data class UpdateRoadmapStatusRequest(val status: RoadmapStatus)
 
 /**
+ * POST /api/roadmaps/{id}/publish: дерево з'являється в публічному каталозі. Публікувати можна
+ * повторно, тоді поля оновлюються. Бекенд перейменовує дерево на [title], а теги обрізає й
+ * переводить у нижній регістр. Відповідь: картка дерева в каталозі.
+ */
+@Serializable
+data class PublishRoadmapRequest(
+    val title: String,
+    val publicDescription: String,
+    val tags: List<String>,
+    val knowledgeLevel: KnowledgeLevel,
+)
+
+/**
  * Елемент GET /api/roadmaps: дерева поточного користувача.
  * [hoursPerWeek] замінює [timeCommitment]: бекенд прибирає старе поле разом з асинхронною
  * генерацією (KNU-89), тому обидва необов'язкові й список не ламається ні до, ні після.

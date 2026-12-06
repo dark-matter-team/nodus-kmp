@@ -6,6 +6,8 @@ import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.NodeCategory
 import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
+import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
+import com.darkmatter.nodus.data.model.PublishRoadmapRequest
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -181,5 +183,42 @@ class RoadmapRepositoryTest {
         val result = env.roadmapRepository.getMyRoadmaps()
 
         assertEquals(ApiResult.Error(ErrorKind.Network), result)
+    }
+
+    @Test
+    fun publishSendsFormAndReturnsCatalogCard() = runBlocking {
+        val env = ApiTestEnvironment {
+            FakeResponse(
+                ok,
+                """{"id":"r1","title":"Python","publicDescription":"From zero","authorNickname":"tester1",
+                    "authorAvatarUrl":null,"knowledgeLevel":"Beginner","tags":["python"],"nodesCount":5,"clonesCount":0}""",
+            )
+        }
+
+        val result = env.roadmapRepository.publishRoadmap(
+            "r1",
+            PublishRoadmapRequest("Python", "From zero", listOf("python"), KnowledgeLevel.Beginner),
+        )
+
+        assertEquals("tester1", assertIs<ApiResult.Success<PublicRoadmapSummaryDto>>(result).data.authorNickname)
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("/api/roadmaps/r1/publish", request.url.encodedPath)
+        val body = Json.parseToJsonElement(request.bodyText()).jsonObject
+        assertEquals("Python", body["title"]?.jsonPrimitive?.content)
+        assertEquals("Beginner", body["knowledgeLevel"]?.jsonPrimitive?.content)
+        assertEquals("[\"python\"]", body["tags"].toString())
+    }
+
+    @Test
+    fun publishingEmptyTreeKeepsBackendReason() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(HttpStatusCode.BadRequest, errorJson("Cannot publish an empty roadmap")) }
+
+        val result = env.roadmapRepository.publishRoadmap(
+            "r1",
+            PublishRoadmapRequest("Python", "", emptyList(), KnowledgeLevel.Beginner),
+        )
+
+        assertEquals(ApiResult.Error(ErrorKind.Client, 400, "Cannot publish an empty roadmap"), result)
     }
 }
