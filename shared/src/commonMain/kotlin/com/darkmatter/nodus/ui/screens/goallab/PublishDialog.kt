@@ -2,7 +2,7 @@ package com.darkmatter.nodus.ui.screens.goallab
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -54,7 +54,12 @@ internal fun PublishDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Anyone can find this tree in the catalog and clone it. Your progress stays private.",
+                    text = if (roadmap.isPublic) {
+                        // Опису й тегів у списку дерев нема, тож поля порожні й збереження їх замінить
+                        "The description and tags in the catalog will be replaced with what you enter here."
+                    } else {
+                        "Anyone can find this tree in the catalog and clone it. Your progress stays private."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
@@ -88,7 +93,8 @@ internal fun PublishDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Level", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow: на вузькому телефоні третій чип переходить на новий рядок, а не ламає підпис
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KnowledgeLevel.entries.forEach { option ->
                         FilterChip(
                             selected = level == option,
