@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.ui.screens.CatalogScreen
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
 import com.darkmatter.nodus.ui.theme.LocalThemeState
@@ -95,7 +97,9 @@ fun AppShell(
     onOpenSettings: () -> Unit,
     onOpenRoadmap: (roadmapId: String) -> Unit,
     onNewGoal: (() -> Unit)?,
+    viewModel: ShellViewModel = viewModel { ShellViewModel() },
 ) {
+    val username by viewModel.username.collectAsState()
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
     var selectedTab by rememberSaveable { mutableStateOf(ShellTab.GoalLab) }
     // Тему беремо з CompositionLocal, який надає App(): AppNavHost про тему нічого не знає
@@ -116,7 +120,7 @@ fun AppShell(
                         onSelect = { selectedTab = it },
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = themeState.toggle,
-                        username = "USERNAME", // TODO: підставити ім'я з GET /api/users/me, коли буде API-клієнт
+                        username = username,
                         palette = palette,
                     )
                     TabContent(

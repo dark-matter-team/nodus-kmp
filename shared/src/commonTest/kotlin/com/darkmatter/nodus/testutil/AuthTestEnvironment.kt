@@ -5,6 +5,7 @@ import com.darkmatter.nodus.core.session.SessionManager
 import com.darkmatter.nodus.data.api.AuthApi
 import com.darkmatter.nodus.data.repository.AuthRepository
 import com.darkmatter.nodus.data.storage.TokenStorage
+import com.darkmatter.nodus.data.storage.UserStorage
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
@@ -13,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 class AuthTestEnvironment(handler: (HttpRequestData) -> FakeResponse) {
     val logs = mutableListOf<String>()
     val tokenStorage = TokenStorage(InMemorySettings())
+    val userStorage = UserStorage(InMemorySettings())
     val sessionManager = SessionManager(tokenStorage)
     val engine = FakeHttpEngine(handler)
     private val client = createHttpClient(
@@ -24,7 +26,7 @@ class AuthTestEnvironment(handler: (HttpRequestData) -> FakeResponse) {
             }
         },
     )
-    val repository = AuthRepository(AuthApi(client), sessionManager)
+    val repository = AuthRepository(AuthApi(client), sessionManager, userStorage)
 }
 
 fun authResponseJson(token: String, nickname: String = "tester1", email: String = "test1@example.com") = """
