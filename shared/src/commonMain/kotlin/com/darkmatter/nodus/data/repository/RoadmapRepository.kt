@@ -36,6 +36,9 @@ class RoadmapRepository(private val api: RoadmapApi) {
     /** Поточний стан генерації за її id. */
     suspend fun getGeneration(id: String): ApiResult<GenerationDto> = apiCall { api.getGeneration(id) }
 
+    /** Генерації, що ще триває. Після 409 беремо звідси ту, що вже йде, і продовжуємо її опитування. */
+    suspend fun getActiveGenerations(): ApiResult<List<GenerationDto>> = apiCall { api.getActiveGenerations() }
+
     /** Скасовує генерацію. Якщо вона вже завершилась, сервер поверне помилку (409 або подібну). */
     suspend fun cancelGeneration(id: String): ApiResult<GenerationDto> = apiCall { api.cancelGeneration(id) }
 

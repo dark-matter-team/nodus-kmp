@@ -33,12 +33,14 @@ import com.darkmatter.nodus.data.model.KnowledgeLevel
 import kotlin.math.roundToInt
 
 /**
- * Екран генерації дерева: форма (3 поля) -> прогрес (з кнопкою "Скасувати") -> готове дерево або помилка з кнопкою "Повторити".
+ * Екран генерації дерева: форма (3 поля) -> прогрес (з кнопкою "Cancel") -> готове дерево або помилка з кнопкою "Retry".
  * [onRoadmapReady] викликається один раз, коли дерево створене; екран сам повертається до форми.
+ * [onBack] кнопка "Back": вихід з екрана. Генерація, що триває, не губиться: її підхоплять при поверненні.
  */
 @Composable
 fun GenerationScreen(
     onRoadmapReady: (roadmapId: String) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: GenerationViewModel = viewModel { GenerationViewModel() },
 ) {
@@ -63,7 +65,11 @@ fun GenerationScreen(
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Генерація дерева", style = MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = onBack) {
+                    Text("\u2190 Back")
+                }
+
+                Text("Generate a tree", style = MaterialTheme.typography.headlineSmall)
 
                 when (val s = state) {
                     GenerationUiState.Form -> GenerationFormFields(
@@ -102,13 +108,13 @@ private fun GenerationFormFields(
     OutlinedTextField(
         value = form.goal,
         onValueChange = onGoalChange,
-        label = { Text("Чого ви хочете навчитися?") },
+        label = { Text("What do you want to learn?") },
         supportingText = { Text("${form.goal.length}/${GenerationForm.MAX_GOAL_LENGTH}") },
         minLines = 3,
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Text("Ваш рівень", style = MaterialTheme.typography.titleSmall)
+    Text("Your level", style = MaterialTheme.typography.titleSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         KnowledgeLevel.entries.forEach { level ->
             FilterChip(
@@ -119,7 +125,7 @@ private fun GenerationFormFields(
         }
     }
 
-    Text("Годин на тиждень: ${form.hoursPerWeek}", style = MaterialTheme.typography.titleSmall)
+    Text("Hours per week: ${form.hoursPerWeek}", style = MaterialTheme.typography.titleSmall)
     Slider(
         value = form.hoursPerWeek.toFloat(),
         onValueChange = { onHoursPerWeekChange(it.roundToInt()) },
@@ -132,7 +138,7 @@ private fun GenerationFormFields(
         enabled = form.isValid,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Згенерувати дерево")
+        Text("Generate tree")
     }
 }
 
@@ -149,17 +155,17 @@ private fun GenerationProgress(
         CircularProgressIndicator()
         Text(
             text = when (status) {
-                GenerationStatus.Queued -> "Запит у черзі…"
-                GenerationStatus.Completed -> "Дерево готове!"
-                else -> "Створюємо ваше дерево…"
+                GenerationStatus.Queued -> "Request queued…"
+                GenerationStatus.Completed -> "Your tree is ready!"
+                else -> "Creating your tree…"
             },
             style = MaterialTheme.typography.titleMedium,
         )
-        Text("Це може тривати до кількох хвилин.", style = MaterialTheme.typography.bodyMedium)
+        Text("This can take a few minutes.", style = MaterialTheme.typography.bodyMedium)
         // Скасувати можна, поки генерація триває (не під час відкриття готового дерева).
         if (onCancel != null) {
             TextButton(onClick = onCancel) {
-                Text("Скасувати")
+                Text("Cancel")
             }
         }
     }
@@ -174,15 +180,15 @@ private fun GenerationFailure(
     Text(message, color = MaterialTheme.colorScheme.error)
     // Значення форми лишаються у ViewModel, тому "Повторити" надсилає те саме, що ввів користувач.
     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-        Text("Повторити")
+        Text("Retry")
     }
     TextButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
-        Text("Змінити дані")
+        Text("Edit details")
     }
 }
 
 private fun KnowledgeLevel.label(): String = when (this) {
-    KnowledgeLevel.Beginner -> "Початківець"
-    KnowledgeLevel.Intermediate -> "Середній"
-    KnowledgeLevel.Advanced -> "Просунутий"
+    KnowledgeLevel.Beginner -> "Beginner"
+    KnowledgeLevel.Intermediate -> "Intermediate"
+    KnowledgeLevel.Advanced -> "Advanced"
 }

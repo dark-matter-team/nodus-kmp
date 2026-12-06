@@ -45,6 +45,10 @@ class RoadmapApi(private val client: HttpClient) {
     suspend fun getGeneration(id: String): GenerationDto =
         client.get("/api/v1/generations/$id").body()
 
+    /** Генерації користувача, що ще триває (Queued або Generating). Потрібно для підхоплення після 409. */
+    suspend fun getActiveGenerations(): List<GenerationDto> =
+        client.get("/api/v1/generations") { parameter("active", "true") }.body()
+
     /** Скасовує генерацію; у відповіді її актуальний стан (зазвичай Cancelled). */
     suspend fun cancelGeneration(id: String): GenerationDto =
         client.post("/api/v1/generations/$id/cancel").body()

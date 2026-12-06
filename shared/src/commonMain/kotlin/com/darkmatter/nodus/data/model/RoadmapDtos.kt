@@ -41,7 +41,7 @@ data class CreateGenerationRequest(
  * Generation з API. Та сама модель у відповідях POST /api/v1/generations (202),
  * GET /api/v1/generations/{id} і POST /api/v1/generations/{id}/cancel.
  * [roadmapId] з'являється, коли status = Completed; [error] заповнений, коли status = Failed.
- * Інші поля бекенда (goalPrompt, createdAt тощо) нам не потрібні, десеріалізація їх пропускає.
+ * Інші поля бекенда (createdAt, startedAt, finishedAt) нам не потрібні, десеріалізація їх пропускає.
  */
 @Serializable
 data class GenerationDto(
@@ -49,6 +49,10 @@ data class GenerationDto(
     val status: GenerationStatus,
     val error: String? = null,
     val roadmapId: String? = null,
+    /** Що користувач вводив у формі: потрібно, щоб після перезапуску "Retry" мав усі значення. */
+    val goalPrompt: String? = null,
+    val knowledgeLevel: KnowledgeLevel? = null,
+    val hoursPerWeek: Int? = null,
 )
 
 @Serializable

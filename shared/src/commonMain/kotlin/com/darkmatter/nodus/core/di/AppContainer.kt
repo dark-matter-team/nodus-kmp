@@ -6,9 +6,11 @@ import com.darkmatter.nodus.data.api.AuthApi
 import com.darkmatter.nodus.data.api.NodeApi
 import com.darkmatter.nodus.data.api.RoadmapApi
 import com.darkmatter.nodus.data.repository.AuthRepository
+import com.darkmatter.nodus.data.repository.GenerationTracker
 import com.darkmatter.nodus.data.repository.NodeRepository
 import com.darkmatter.nodus.data.repository.RoadmapRepository
 import com.darkmatter.nodus.data.storage.OnboardingStorage
+import com.darkmatter.nodus.data.storage.PendingGenerationStorage
 import com.darkmatter.nodus.data.storage.TokenStorage
 import com.russhwolf.settings.Settings
 
@@ -29,6 +31,10 @@ object AppContainer {
     private val nodeApi by lazy { NodeApi(httpClient) }
 
     val roadmapRepository by lazy { RoadmapRepository(roadmapApi) }
+
+    private val pendingGenerationStorage by lazy { PendingGenerationStorage(settings) }
+
+    val generationTracker by lazy { GenerationTracker(pendingGenerationStorage, roadmapRepository) }
 
     val nodeRepository by lazy { NodeRepository(nodeApi) }
 

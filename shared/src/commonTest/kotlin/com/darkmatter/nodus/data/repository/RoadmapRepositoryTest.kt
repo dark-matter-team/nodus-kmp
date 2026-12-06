@@ -214,6 +214,25 @@ class RoadmapRepositoryTest {
         assertEquals(GenerationStatus.Generating, generation.status)
         assertNull(generation.roadmapId)
         assertNull(generation.error)
+        assertEquals("Learn Python", generation.goalPrompt)
+        assertEquals(KnowledgeLevel.Beginner, generation.knowledgeLevel)
+        assertEquals(5, generation.hoursPerWeek)
+    }
+
+    @Test
+    fun activeGenerationsAreRequestedWithActiveTrue() = runBlocking {
+        val env = ApiTestEnvironment {
+            FakeResponse(ok, """[{"generationId":"g1","status":"Generating"},{"generationId":"g2","status":"Queued"}]""")
+        }
+
+        val result = env.roadmapRepository.getActiveGenerations()
+
+        val list = assertIs<ApiResult.Success<List<GenerationDto>>>(result).data
+        assertEquals(listOf("g1", "g2"), list.map { it.generationId })
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Get, request.method)
+        assertEquals("/api/v1/generations", request.url.encodedPath)
+        assertEquals("true", request.url.parameters["active"])
     }
 
     @Test
