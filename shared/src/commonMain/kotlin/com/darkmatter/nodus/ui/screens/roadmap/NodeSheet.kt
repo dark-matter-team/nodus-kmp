@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +42,7 @@ import com.darkmatter.nodus.ui.screens.goallab.GlassCard
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
+import com.darkmatter.nodus.ui.theme.LocalThemeState
 
 // Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
 // квадратні чекбокси. Опису, часу й ресурсів у макеті немає, вони в тому ж стилі
@@ -49,6 +52,13 @@ internal val PanelMuted = Color(0xFFC5B6EC)
 private val CheckboxFill = Color(0xFFB142C8).copy(alpha = 0.2f)
 private val CheckboxBorder = Color(0xFF582880)
 private val CheckboxMark = Color(0xFFF8F8F8)
+/** Тексти картки: на темному фоні світлі, у світлій темі темно-фіолетові, як "Node Checklist" у макетах L. */
+private class SheetInk(val title: Color, val text: Color, val muted: Color)
+
+private val DarkSheetInk = SheetInk(PanelTitle, PanelText, PanelMuted)
+private val LightSheetInk = SheetInk(title = Color(0xFF652C81), text = Color(0xFF3F1C5A), muted = Color(0xFF8A5DA6))
+private val LocalSheetInk = staticCompositionLocalOf { DarkSheetInk }
+
 private val ChipShape = RoundedCornerShape(5.dp)
 private val CheckboxShape = RoundedCornerShape(8.dp)
 
@@ -68,38 +78,41 @@ internal fun NodeSheet(
     completing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    GlassCard(modifier) {
-        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Node Checklist",
-                    style = goalLabTextStyle(PanelTitle, 28.sp),
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (onClose != null) {
+    val ink = if (LocalThemeState.current.isDark) DarkSheetInk else LightSheetInk
+    CompositionLocalProvider(LocalSheetInk provides ink) {
+        GlassCard(modifier) {
+            Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "✕",
-                        style = goalLabTextStyle(PanelTitle, 22.sp),
-                        modifier = Modifier.clip(CheckboxShape).clickable(onClick = onClose).padding(8.dp),
+                        text = "Node Checklist",
+                        style = goalLabTextStyle(ink.title, 28.sp),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (onClose != null) {
+                        Text(
+                            text = "✕",
+                            style = goalLabTextStyle(ink.title, 22.sp),
+                            modifier = Modifier.clip(CheckboxShape).clickable(onClick = onClose).padding(8.dp),
+                        )
+                    }
                 }
-            }
-            if (node == null) {
-                Text(
-                    text = "Tap a star to see what to do in this step",
-                    style = goalLabTextStyle(PanelMuted, 16.sp, FontWeight.Medium),
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            } else {
-                NodeDetails(node, onToggleItem, pendingItemIds, Modifier.weight(1f, fill = false))
-                if (node.status == NodeStatus.Available) {
-                    CompleteButton(
-                        enabled = node.canComplete() && pendingItemIds.isEmpty() && !completing,
-                        hint = if (node.canComplete()) null else "Tick every step to complete this node",
-                        onClick = { onComplete(node.id) },
+                if (node == null) {
+                    Text(
+                        text = "Tap a star to see what to do in this step",
+                        style = goalLabTextStyle(ink.muted, 16.sp, FontWeight.Medium),
+                        modifier = Modifier.padding(top = 12.dp),
                     )
+                } else {
+                    NodeDetails(node, onToggleItem, pendingItemIds, Modifier.weight(1f, fill = false))
+                    if (node.status == NodeStatus.Available) {
+                        CompleteButton(
+                            enabled = node.canComplete() && pendingItemIds.isEmpty() && !completing,
+                            hint = if (node.canComplete()) null else "Tick every step to complete this node",
+                            onClick = { onComplete(node.id) },
+                        )
+                    }
                 }
             }
         }
@@ -113,18 +126,19 @@ private fun NodeDetails(
     pendingItemIds: Set<String>,
     modifier: Modifier = Modifier,
 ) {
+    val ink = LocalSheetInk.current
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(node.title, style = goalLabTextStyle(PanelTitle, 22.sp, FontWeight.Medium))
+        Text(node.title, style = goalLabTextStyle(ink.title, 22.sp, FontWeight.Medium))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(node.category.name)
             Chip("~ ${formatMinutes(node.estimatedMinutes)}")
             if (node.status != NodeStatus.Available) Chip(node.status.name)
         }
         if (node.description.isNotBlank()) {
-            Text(node.description, style = goalLabTextStyle(PanelText, 15.sp, FontWeight.Medium))
+            Text(node.description, style = goalLabTextStyle(ink.text, 15.sp, FontWeight.Medium))
         }
         val items = node.checklist.sortedBy { it.sortOrder }
         if (items.isNotEmpty()) {
@@ -146,16 +160,18 @@ private fun NodeDetails(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = goalLabTextStyle(PanelTitle, 18.sp), modifier = Modifier.padding(top = 4.dp))
+    val ink = LocalSheetInk.current
+    Text(text, style = goalLabTextStyle(ink.title, 18.sp), modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
 private fun Chip(text: String) {
+    val ink = LocalSheetInk.current
     Text(
         text = text,
-        style = goalLabTextStyle(PanelText, 13.sp, FontWeight.Medium),
+        style = goalLabTextStyle(ink.text, 13.sp, FontWeight.Medium),
         modifier = Modifier
-            .border(0.5.dp, PanelMuted, ChipShape)
+            .border(0.5.dp, ink.muted, ChipShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -163,6 +179,7 @@ private fun Chip(text: String) {
 /** Рядок чеклиста; [onClick] null: рядок лише для читання (вузол не доступний або відмітка ще йде). */
 @Composable
 private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
+    val ink = LocalSheetInk.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -175,7 +192,7 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
         ChecklistBox(item.isCompleted)
         Text(
             text = item.title,
-            style = goalLabTextStyle(if (item.isCompleted) PanelMuted else PanelText, 15.sp, FontWeight.Medium).copy(
+            style = goalLabTextStyle(if (item.isCompleted) ink.muted else ink.text, 15.sp, FontWeight.Medium).copy(
                 textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
             ),
         )
@@ -185,8 +202,9 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
 /** Кнопка COMPLETE NODE з макета "Focus & Tracker": світла пігулка на всю ширину. */
 @Composable
 private fun CompleteButton(enabled: Boolean, hint: String?, onClick: () -> Unit) {
+    val ink = LocalSheetInk.current
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (hint != null) Text(hint, style = goalLabTextStyle(PanelMuted, 13.sp, FontWeight.Medium))
+        if (hint != null) Text(hint, style = goalLabTextStyle(ink.muted, 13.sp, FontWeight.Medium))
         PillButton(
             text = "COMPLETE NODE",
             fill = SolidColor(GoalLabPalette.Dark.pillFill),
@@ -235,13 +253,14 @@ private fun ResourceRow(resource: NodeResourceDto) {
             .clickable(enabled = url != null) { url?.let { runCatching { uriHandler.openUri(it) } } }
             .padding(vertical = 4.dp),
     ) {
+    val ink = LocalSheetInk.current
         Text(
             text = resource.title,
-            style = goalLabTextStyle(PanelText, 15.sp, FontWeight.Medium).copy(
+            style = goalLabTextStyle(ink.text, 15.sp, FontWeight.Medium).copy(
                 textDecoration = if (url != null) TextDecoration.Underline else null,
             ),
         )
-        Text(details.joinToString(" • "), style = goalLabTextStyle(PanelMuted, 13.sp, FontWeight.Medium))
+        Text(details.joinToString(" • "), style = goalLabTextStyle(ink.muted, 13.sp, FontWeight.Medium))
     }
 }
 

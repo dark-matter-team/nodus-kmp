@@ -55,14 +55,12 @@ import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 import com.darkmatter.nodus.ui.screens.goallab.hoursPerWeekLabel
 import com.darkmatter.nodus.ui.screens.roadmap.TreeCanvas
+import com.darkmatter.nodus.ui.screens.roadmap.treeBackdrop
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.khandFontFamily
-import com.darkmatter.nodus.ui.theme.nebulaFill
 import nodus.shared.generated.resources.Res
 import nodus.shared.generated.resources.ic_search
-import nodus.shared.generated.resources.nebula_stars
-import org.jetbrains.compose.resources.imageResource
 import org.jetbrains.compose.resources.painterResource
 
 // Від цієї ширини стрічка і перегляд стоять поруч, як у "Desktop Public Roadmaps L"
@@ -431,24 +429,24 @@ private fun PreviewContent(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Полотно завжди на "туманності": підписи вузлів і зірки розраховані на темний фон
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(PanelShape)
-                .nebulaFill(imageResource(Res.drawable.nebula_stars), PanelShape)
+                .treeBackdrop(isDark, PanelShape)
                 .border(0.5.dp, PanelBorder, PanelShape),
             contentAlignment = Alignment.Center,
         ) {
             if (roadmap.nodes.isEmpty()) {
-                Text("This tree has no nodes", style = goalLabTextStyle(Header, 14.sp, FontWeight.Medium))
+                Text("This tree has no nodes", style = goalLabTextStyle(palette.cardTitle, 14.sp, FontWeight.Medium))
             } else {
                 TreeCanvas(
                     nodes = roadmap.nodes.asPreviewNodes(),
                     fitKey = roadmap.id,
                     selectedNodeId = null,
                     onNodeClick = {},
+                    dark = isDark,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

@@ -231,6 +231,7 @@ private fun TreeStep(
                         fitKey = roadmap.id,
                         selectedNodeId = selected?.id,
                         onNodeClick = { node -> node?.let { onSelect(it.id) } },
+                        dark = true,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
