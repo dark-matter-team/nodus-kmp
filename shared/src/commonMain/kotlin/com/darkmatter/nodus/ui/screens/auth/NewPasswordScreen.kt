@@ -27,6 +27,7 @@ fun NewPasswordScreen(
     email: String,
     code: String,
     onPasswordReset: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NewPasswordViewModel = viewModel { NewPasswordViewModel(email, code) },
 ) {
@@ -96,7 +97,15 @@ fun NewPasswordScreen(
                 height = spec.fieldHeight,
                 fontSize = spec.buttonFontSize,
             )
-            Spacer(Modifier.height(if (expanded) 28.dp else 18.dp))
+            // У макеті кнопки нема; посилання як "Back to Sign In" на екрані Forgot Password
+            LinkSlot(
+                text = "Back to Sign In",
+                spec = spec,
+                height = if (expanded) 80.dp else 57.dp,
+                baseline = if (expanded) 49.7.dp else 39.dp,
+                enabled = !state.isLoading,
+                onClick = onBack,
+            )
         }
     }
 }

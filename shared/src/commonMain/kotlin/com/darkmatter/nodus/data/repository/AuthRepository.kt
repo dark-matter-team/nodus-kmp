@@ -12,10 +12,12 @@ import com.darkmatter.nodus.data.model.RegisterRequest
 import com.darkmatter.nodus.data.model.ResetPasswordRequest
 import com.darkmatter.nodus.data.model.UserDto
 import com.darkmatter.nodus.data.model.VerifyResetCodeRequest
+import com.darkmatter.nodus.data.storage.UserStorage
 
 class AuthRepository(
     private val api: AuthApi,
     private val sessionManager: SessionManager,
+    private val userStorage: UserStorage,
 ) {
 
     /** [login] може бути email або нікнеймом: нікнейм не може містити '@', тож розрізняємо за ним. */
@@ -49,14 +51,24 @@ class AuthRepository(
     suspend fun resetPassword(email: String, code: String, newPassword: String): ApiResult<String?> =
         apiCall { api.resetPassword(ResetPasswordRequest(email.trim(), code.trim(), newPassword)).message }
 
-    suspend fun getCurrentUser(): ApiResult<UserDto> = apiCall { api.getCurrentUser() }
+    /** Запитує GET /api/users/me і оновлює збережений нікнейм (його показує бічне меню). */
+    suspend fun getCurrentUser(): ApiResult<UserDto> =
+        apiCall { api.getCurrentUser() }.also { result ->
+            if (result is ApiResult.Success) userStorage.saveNickname(result.data.nickname)
+        }
 
-    fun logout() = sessionManager.endSession()
+    /** Нікнейм з останнього входу чи запиту /me: доступний одразу й офлайн. */
+    fun savedNickname(): String? = userStorage.getNickname()
 
-    /** Після видалення акаунта токен уже нічого не відкриває, тож сесія завершується одразу. */
+    fun logout() {
+        userStorage.clear()
+        sessionManager.endSession()
+    }
+
+    /** Після видалення акаунта токен уже нічого не відкриває: виходимо так само, як з Log Out. */
     suspend fun deleteAccount(): ApiResult<Unit> {
         val result = apiCall { api.deleteAccount() }
-        if (result is ApiResult.Success) sessionManager.endSession()
+        if (result is ApiResult.Success) logout()
         return result
     }
 
@@ -65,6 +77,7 @@ class AuthRepository(
         when (val result = apiCall(block)) {
             is ApiResult.Success -> {
                 sessionManager.startSession(result.data.accessToken)
+                userStorage.saveNickname(result.data.user.nickname)
                 ApiResult.Success(result.data.user)
             }
             is ApiResult.Error -> result
