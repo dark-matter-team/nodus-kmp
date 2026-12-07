@@ -106,4 +106,22 @@ class TreeGeometryTest {
 
         assertEquals(2.5f, zoomed.scale)
     }
+
+    @Test
+    fun visibleStarKeepsTheView() {
+        val transform = CanvasTransform(2f, Offset(10f, 20f))
+
+        // На екрані (210, 220): у вікні 400×400 з запасом 50
+        assertEquals(transform, transform.keepVisible(Offset(100f, 100f), Size(400f, 400f), margin = 50f))
+    }
+
+    @Test
+    fun starUnderTheSheetIsMovedToTheCenter() {
+        val transform = CanvasTransform(2f, Offset(10f, 20f))
+        // Полотно стало нижчим (з'явилась картка): точка на екрані (210, 220) тепер біля нижнього краю
+        val moved = transform.keepVisible(Offset(100f, 100f), Size(400f, 240f), margin = 50f)
+
+        assertEquals(2f, moved.scale)
+        assertEquals(Offset(200f, 120f), Offset(100f, 100f) * moved.scale + moved.offset)
+    }
 }

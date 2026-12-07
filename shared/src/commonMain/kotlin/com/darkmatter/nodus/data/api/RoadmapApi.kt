@@ -1,6 +1,8 @@
+
 package com.darkmatter.nodus.data.api
 
-import com.darkmatter.nodus.data.model.GenerateRoadmapRequest
+import com.darkmatter.nodus.data.model.CreateGenerationRequest
+import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.PublishRoadmapRequest
@@ -10,7 +12,6 @@ import com.darkmatter.nodus.data.model.RoadmapSummaryDto
 import com.darkmatter.nodus.data.model.UpdateRoadmapStatusRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.timeout
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -33,15 +34,25 @@ class RoadmapApi(private val client: HttpClient) {
         }.body()
     }
 
-    /** Генерація через ШІ триває довше за звичайні 15 с, тому тайм-аут для неї окремий. */
-    suspend fun generateRoadmap(request: GenerateRoadmapRequest): RoadmapFullDto =
-        client.post("/api/roadmaps/generate") {
-            setBody(request)
-            timeout {
-                requestTimeoutMillis = GENERATION_TIMEOUT_MS
-                socketTimeoutMillis = GENERATION_TIMEOUT_MS
-            }
-        }.body()
+    /**
+     * Запускає фонову генерацію: бекенд одразу відповідає 202 і Generation (без дерева).
+     * 409, якщо в користувача вже є активна генерація; 429, якщо перевищено ліміт запусків.
+     * Стан генерації далі читаємо через [getGeneration].
+     */
+    suspend fun startGeneration(request: CreateGenerationRequest): GenerationDto =
+        client.post("/api/v1/generations") { setBody(request) }.body()
+
+    /** Поточний стан генерації; опитуємо приблизно кожні 3 с, поки статус не фінальний. */
+    suspend fun getGeneration(id: String): GenerationDto =
+        client.get("/api/v1/generations/$id").body()
+
+    /** Генерації користувача, що ще триває (Queued або Generating). Потрібно для підхоплення після 409. */
+    suspend fun getActiveGenerations(): List<GenerationDto> =
+        client.get("/api/v1/generations") { parameter("active", "true") }.body()
+
+    /** Скасовує генерацію; у відповіді її актуальний стан (зазвичай Cancelled). */
+    suspend fun cancelGeneration(id: String): GenerationDto =
+        client.post("/api/v1/generations/$id/cancel").body()
 
     suspend fun getMyRoadmaps(): List<RoadmapSummaryDto> =
         client.get("/api/roadmaps").body()
@@ -59,8 +70,4 @@ class RoadmapApi(private val client: HttpClient) {
 
     suspend fun publishRoadmap(id: String, request: PublishRoadmapRequest): PublicRoadmapSummaryDto =
         client.post("/api/roadmaps/$id/publish") { setBody(request) }.body()
-
-    private companion object {
-        const val GENERATION_TIMEOUT_MS = 120_000L
-    }
 }

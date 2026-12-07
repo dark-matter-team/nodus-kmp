@@ -1,3 +1,4 @@
+
 package com.darkmatter.nodus.data.model
 
 import kotlinx.serialization.Serializable
@@ -12,12 +13,46 @@ enum class RoadmapStatus {
     Archived,
 }
 
-/** POST /api/roadmaps/generate. [timeCommitment] вільний текст, наприклад "1 година на день". */
+/**
+ * Статус асинхронної генерації (рядок Status у таблиці Generations).
+ * Queued і Generating: ще працює; решта: фінальні стани, після них опитування зупиняємо.
+ */
 @Serializable
-data class GenerateRoadmapRequest(
+enum class GenerationStatus {
+    Queued,
+    Generating,
+    Completed,
+    Failed,
+    Cancelled;
+
+    val isFinished: Boolean
+        get() = this == Completed || this == Failed || this == Cancelled
+}
+
+/** Тіло POST /api/v1/generations. [hoursPerWeek]: скільки годин на тиждень користувач готовий вчитися. */
+@Serializable
+data class CreateGenerationRequest(
     val goalPrompt: String,
     val knowledgeLevel: KnowledgeLevel,
-    val timeCommitment: String,
+    val hoursPerWeek: Int,
+)
+
+/**
+ * Generation з API. Та сама модель у відповідях POST /api/v1/generations (202),
+ * GET /api/v1/generations/{id} і POST /api/v1/generations/{id}/cancel.
+ * [roadmapId] з'являється, коли status = Completed; [error] заповнений, коли status = Failed.
+ * Інші поля бекенда (createdAt, startedAt, finishedAt) нам не потрібні, десеріалізація їх пропускає.
+ */
+@Serializable
+data class GenerationDto(
+    val generationId: String,
+    val status: GenerationStatus,
+    val error: String? = null,
+    val roadmapId: String? = null,
+    /** Що користувач вводив у формі: потрібно, щоб після перезапуску "Retry" мав усі значення. */
+    val goalPrompt: String? = null,
+    val knowledgeLevel: KnowledgeLevel? = null,
+    val hoursPerWeek: Int? = null,
 )
 
 @Serializable
@@ -54,7 +89,7 @@ data class RoadmapSummaryDto(
     val isPublic: Boolean,
 )
 
-/** Дерево з усіма вузлами: GET /api/roadmaps/{id} і відповідь генерації. */
+/** Дерево з усіма вузлами: GET /api/roadmaps/{id}. */
 @Serializable
 data class RoadmapFullDto(
     val id: String,
