@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,6 +113,18 @@ internal fun TreeCanvas(
             )
         }
         var transform by transformState
+
+        // Вибрана зірка лишається на виду: на телефоні картка вузла з'являється під полотном
+        // і зменшує його, тож зірка біля нижнього краю опинилась би під карткою
+        LaunchedEffect(selectedNodeId, viewport) {
+            val selected = nodes.firstOrNull { it.id == selectedNodeId } ?: return@LaunchedEffect
+            if (viewport.isEmpty()) return@LaunchedEffect
+            transform = transform.keepVisible(
+                point = geometry.positionOf(selected),
+                viewport = viewport,
+                margin = starRadius * 1.5f + labelGap + labelHeight,
+            )
+        }
 
         Canvas(
             Modifier
