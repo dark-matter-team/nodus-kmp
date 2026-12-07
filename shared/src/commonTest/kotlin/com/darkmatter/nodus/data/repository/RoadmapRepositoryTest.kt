@@ -9,6 +9,8 @@ import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.NodeCategory
 import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
+import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -279,5 +281,78 @@ class RoadmapRepositoryTest {
         val result = env.roadmapRepository.getMyRoadmaps()
 
         assertEquals(ApiResult.Error(ErrorKind.Network), result)
+    }
+
+    @Test
+    fun publicSearchIsSentAsQueryAndHoursAreOptional() = runBlocking {
+        // Перший елемент як зараз на бекенді, другий як після KNU-110
+        val env = ApiTestEnvironment {
+            FakeResponse(
+                ok,
+                """[{"id":"p1","title":"Python","publicDescription":null,"authorNickname":"tester1",
+                     "authorAvatarUrl":null,"knowledgeLevel":"Beginner","tags":["python"],"nodesCount":4,"clonesCount":2},
+                    {"id":"p2","title":"Kotlin","authorNickname":"tester2","knowledgeLevel":"Advanced",
+                     "hoursPerWeek":10,"tags":[],"nodesCount":7,"clonesCount":0}]""",
+            )
+        }
+
+        val result = env.roadmapRepository.getPublicRoadmaps(search = "py")
+
+        val roadmaps = assertIs<ApiResult.Success<List<PublicRoadmapSummaryDto>>>(result).data
+        assertNull(roadmaps[0].hoursPerWeek)
+        assertEquals(10, roadmaps[1].hoursPerWeek)
+        val request = env.engine.requests.single()
+        assertEquals("/api/public-roadmaps", request.url.encodedPath)
+        assertEquals("py", request.url.parameters["search"])
+    }
+
+    @Test
+    fun publicRoadmapComesWithNodes() = runBlocking {
+        val env = ApiTestEnvironment {
+            FakeResponse(
+                ok,
+                """{"id":"p1","title":"Python","publicDescription":"From zero","authorNickname":"tester1",
+                    "authorAvatarUrl":null,"knowledgeLevel":"Beginner","hoursPerWeek":5,"tags":["python"],"clonesCount":2,
+                    "nodes":[${nodeJson("n1", status = "Completed")},${nodeJson("n2", parentNodeId = "n1", status = "Locked")}]}""",
+            )
+        }
+
+        val result = env.roadmapRepository.getPublicRoadmap("p1")
+
+        val roadmap = assertIs<ApiResult.Success<PublicRoadmapFullDto>>(result).data
+        assertEquals(listOf("n1", "n2"), roadmap.nodes.map { it.id })
+        assertEquals(NodeStatus.Completed, roadmap.nodes[0].status)
+        assertEquals("/api/public-roadmaps/p1", env.engine.requests.single().url.encodedPath)
+    }
+
+    @Test
+    fun missingPublicRoadmapGivesNotFound() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(HttpStatusCode.NotFound, errorJson("Public roadmap not found")) }
+
+        val result = env.roadmapRepository.getPublicRoadmap("gone")
+
+        assertEquals(ApiResult.Error(ErrorKind.Client, 404, "Public roadmap not found"), result)
+    }
+
+    @Test
+    fun cloneReturnsNewPrivateRoadmapId() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(ok, """{"newRoadmapId":"r-copy"}""") }
+
+        val result = env.roadmapRepository.clonePublicRoadmap("p1")
+
+        assertEquals(ApiResult.Success("r-copy"), result)
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("/api/public-roadmaps/p1/clone", request.url.encodedPath)
+        assertEquals("Bearer ${ApiTestEnvironment.TEST_TOKEN}", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun cloneOfMissingRoadmapKeepsBackendText() = runBlocking {
+        val env = ApiTestEnvironment { FakeResponse(HttpStatusCode.NotFound, errorJson("Public roadmap not found")) }
+
+        val result = env.roadmapRepository.clonePublicRoadmap("gone")
+
+        assertEquals(ApiResult.Error(ErrorKind.Client, 404, "Public roadmap not found"), result)
     }
 }

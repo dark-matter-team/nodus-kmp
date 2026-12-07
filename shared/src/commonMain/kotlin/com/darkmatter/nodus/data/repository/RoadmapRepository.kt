@@ -7,7 +7,9 @@ import com.darkmatter.nodus.data.api.RoadmapApi
 import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
+import com.darkmatter.nodus.data.model.PublishRoadmapRequest
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -19,6 +21,11 @@ class RoadmapRepository(private val api: RoadmapApi) {
         tag: String? = null,
         level: KnowledgeLevel? = null,
     ): ApiResult<List<PublicRoadmapSummaryDto>> = apiCall { api.getPublicRoadmaps(search, tag, level) }
+
+    suspend fun getPublicRoadmap(id: String): ApiResult<PublicRoadmapFullDto> = apiCall { api.getPublicRoadmap(id) }
+
+    /** Повертає id нового приватного дерева. */
+    suspend fun clonePublicRoadmap(id: String): ApiResult<String> = apiCall { api.clonePublicRoadmap(id).newRoadmapId }
 
     /**
      * Запускає фонову генерацію дерева під ціль. Повертає Generation зі статусом Queued;
@@ -51,4 +58,8 @@ class RoadmapRepository(private val api: RoadmapApi) {
         apiCall { api.updateRoadmapStatus(id, status) }
 
     suspend fun deleteRoadmap(id: String): ApiResult<Unit> = apiCall { api.deleteRoadmap(id) }
+
+    /** 400 з причиною (порожня чи задовга назва, дерево без вузлів), 404 для чужого дерева. */
+    suspend fun publishRoadmap(id: String, request: PublishRoadmapRequest): ApiResult<PublicRoadmapSummaryDto> =
+        apiCall { api.publishRoadmap(id, request) }
 }

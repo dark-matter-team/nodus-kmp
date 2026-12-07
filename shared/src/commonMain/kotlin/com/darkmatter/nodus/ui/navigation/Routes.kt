@@ -24,12 +24,6 @@ data class NewPasswordRoute(val email: String, val code: String)
 data object PasswordChangedRoute
 
 @Serializable
-data object CatalogRoute
-
-@Serializable
-data object SettingsRoute
-
-@Serializable
 data object MainRoute
 
 /** Онбординг після входу, крок 1: перевірка дерев і форма генерації (KNU-118). */

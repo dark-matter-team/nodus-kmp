@@ -1,10 +1,13 @@
 
 package com.darkmatter.nodus.data.api
 
+import com.darkmatter.nodus.data.model.CloneRoadmapResponse
 import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
+import com.darkmatter.nodus.data.model.PublishRoadmapRequest
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -32,6 +35,13 @@ class RoadmapApi(private val client: HttpClient) {
             parameter("level", level?.name)
         }.body()
     }
+
+    suspend fun getPublicRoadmap(id: String): PublicRoadmapFullDto =
+        client.get("/api/public-roadmaps/$id").body()
+
+    /** Копія публічного дерева в акаунт (Bearer): корінь Available, решта Locked, прогрес з нуля. */
+    suspend fun clonePublicRoadmap(id: String): CloneRoadmapResponse =
+        client.post("/api/public-roadmaps/$id/clone").body()
 
     /**
      * Запускає фонову генерацію: бекенд одразу відповідає 202 і Generation (без дерева).
@@ -66,4 +76,7 @@ class RoadmapApi(private val client: HttpClient) {
     suspend fun deleteRoadmap(id: String) {
         client.delete("/api/roadmaps/$id")
     }
+
+    suspend fun publishRoadmap(id: String, request: PublishRoadmapRequest): PublicRoadmapSummaryDto =
+        client.post("/api/roadmaps/$id/publish") { setBody(request) }.body()
 }

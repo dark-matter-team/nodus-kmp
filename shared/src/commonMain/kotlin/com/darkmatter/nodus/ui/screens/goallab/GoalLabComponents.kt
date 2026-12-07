@@ -175,6 +175,8 @@ internal fun RoadmapCard(
     roadmap: RoadmapSummaryDto,
     palette: GoalLabPalette,
     busy: Boolean,
+    // Кнопка праворуч від рядка "Beginner | 5 Hours Per Week" (Publish для активних дерев)
+    detailsAction: (@Composable (enabled: Boolean) -> Unit)? = null,
     actions: @Composable RowScope.(enabled: Boolean) -> Unit,
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
@@ -192,13 +194,16 @@ internal fun RoadmapCard(
                 overflow = TextOverflow.Ellipsis,
             )
             ProgressLine(roadmap.progress(), Modifier.padding(top = 14.dp).fillMaxWidth())
-            Text(
-                text = roadmap.detailsLabel(),
-                style = goalLabTextStyle(palette.cardText, 14.sp, FontWeight.Medium),
-                modifier = Modifier.padding(top = 16.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = roadmap.detailsLabel(),
+                    style = goalLabTextStyle(palette.cardText, 14.sp, FontWeight.Medium),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                detailsAction?.invoke(!busy)
+            }
             Row(
                 modifier = Modifier.padding(top = 18.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(15.dp),

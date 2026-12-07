@@ -9,6 +9,7 @@ import com.darkmatter.nodus.testutil.badRequest
 import com.darkmatter.nodus.testutil.bodyText
 import com.darkmatter.nodus.testutil.errorJson
 import com.darkmatter.nodus.testutil.ok
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.runBlocking
@@ -181,5 +182,35 @@ class AuthRepositoryTest {
 
         assertNull(env.tokenStorage.getToken())
         assertFalse(env.sessionManager.isLoggedIn.value)
+    }
+
+    @Test
+    fun deletedAccountEndsSession() = runBlocking {
+        val env = AuthTestEnvironment { FakeResponse(HttpStatusCode.NoContent) }
+        env.sessionManager.startSession("token-before-delete")
+        env.userStorage.saveNickname("tester1")
+
+        val result = env.repository.deleteAccount()
+
+        assertIs<ApiResult.Success<Unit>>(result)
+        val request = env.engine.requests.single()
+        assertEquals(HttpMethod.Delete, request.method)
+        assertEquals("/api/users/me", request.url.encodedPath)
+        assertNull(env.tokenStorage.getToken())
+        assertFalse(env.sessionManager.isLoggedIn.value)
+        // Нікнейм видаленого акаунта не лишається в бічному меню
+        assertNull(env.repository.savedNickname())
+    }
+
+    @Test
+    fun failedDeleteKeepsSession() = runBlocking {
+        val env = AuthTestEnvironment { FakeResponse(HttpStatusCode.InternalServerError) }
+        env.sessionManager.startSession("token-before-delete")
+
+        val result = env.repository.deleteAccount()
+
+        assertEquals(ApiResult.Error(ErrorKind.Server, 500), result)
+        assertEquals("token-before-delete", env.tokenStorage.getToken())
+        assertTrue(env.sessionManager.isLoggedIn.value)
     }
 }

@@ -43,8 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.ui.screens.CatalogScreen
+import com.darkmatter.nodus.ui.screens.catalog.CatalogScreen
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
+import com.darkmatter.nodus.ui.screens.profile.ProfileScreen
+import com.darkmatter.nodus.ui.screens.profile.ProfileViewModel
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
@@ -94,10 +96,11 @@ private val LightPalette = ShellPalette(
 
 @Composable
 fun AppShell(
-    onOpenSettings: () -> Unit,
     onOpenRoadmap: (roadmapId: String) -> Unit,
     onNewGoal: (() -> Unit)?,
     viewModel: ShellViewModel = viewModel { ShellViewModel() },
+    // Профіль живе на рівні оболонки: при перемиканні вкладок він не завантажується наново
+    profileViewModel: ProfileViewModel = viewModel { ProfileViewModel() },
 ) {
     val username by viewModel.username.collectAsState()
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
@@ -125,9 +128,9 @@ fun AppShell(
                     )
                     TabContent(
                         tab = selectedTab,
-                        onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
+                        profileViewModel = profileViewModel,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
@@ -136,9 +139,9 @@ fun AppShell(
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                     TabContent(
                         tab = selectedTab,
-                        onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
+                        profileViewModel = profileViewModel,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     BottomBar(selected = selectedTab, onSelect = { selectedTab = it }, palette = palette)
@@ -151,17 +154,17 @@ fun AppShell(
 @Composable
 private fun TabContent(
     tab: ShellTab,
-    onOpenSettings: () -> Unit,
     onOpenRoadmap: (String) -> Unit,
     onNewGoal: (() -> Unit)?,
+    profileViewModel: ProfileViewModel,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
         when (tab) {
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
-            ShellTab.StarMap -> CatalogScreen(onOpenSettings = onOpenSettings)
+            ShellTab.StarMap -> CatalogScreen(onOpenRoadmap = onOpenRoadmap)
             ShellTab.Focus -> Text("Focus (заглушка)")
-            ShellTab.Profile -> Text("Profile (заглушка)")
+            ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel)
         }
     }
 }
