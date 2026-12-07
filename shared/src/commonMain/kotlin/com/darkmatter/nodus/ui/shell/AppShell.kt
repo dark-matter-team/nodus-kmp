@@ -46,7 +46,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.ui.screens.catalog.CatalogScreen
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
 import com.darkmatter.nodus.ui.screens.profile.ProfileScreen
-import com.darkmatter.nodus.ui.screens.profile.ProfileUiState
 import com.darkmatter.nodus.ui.screens.profile.ProfileViewModel
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.khandFontFamily
@@ -99,12 +98,13 @@ private val LightPalette = ShellPalette(
 fun AppShell(
     onOpenRoadmap: (roadmapId: String) -> Unit,
     onNewGoal: (() -> Unit)?,
-    // Один профіль на всю оболонку: нікнейм у бічному меню й вкладка Profile без повторного запиту
+    viewModel: ShellViewModel = viewModel { ShellViewModel() },
+    // Профіль живе на рівні оболонки: при перемиканні вкладок він не завантажується наново
     profileViewModel: ProfileViewModel = viewModel { ProfileViewModel() },
 ) {
+    val username by viewModel.username.collectAsState()
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
     var selectedTab by rememberSaveable { mutableStateOf(ShellTab.GoalLab) }
-    val profileState by profileViewModel.uiState.collectAsState()
     // Тему беремо з CompositionLocal, який надає App(): AppNavHost про тему нічого не знає
     val themeState = LocalThemeState.current
     val isDarkTheme = themeState.isDark
@@ -123,7 +123,7 @@ fun AppShell(
                         onSelect = { selectedTab = it },
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = themeState.toggle,
-                        username = (profileState as? ProfileUiState.Content)?.user?.nickname.orEmpty(),
+                        username = username,
                         palette = palette,
                     )
                     TabContent(

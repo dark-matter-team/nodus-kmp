@@ -188,6 +188,7 @@ class AuthRepositoryTest {
     fun deletedAccountEndsSession() = runBlocking {
         val env = AuthTestEnvironment { FakeResponse(HttpStatusCode.NoContent) }
         env.sessionManager.startSession("token-before-delete")
+        env.userStorage.saveNickname("tester1")
 
         val result = env.repository.deleteAccount()
 
@@ -197,6 +198,8 @@ class AuthRepositoryTest {
         assertEquals("/api/users/me", request.url.encodedPath)
         assertNull(env.tokenStorage.getToken())
         assertFalse(env.sessionManager.isLoggedIn.value)
+        // Нікнейм видаленого акаунта не лишається в бічному меню
+        assertNull(env.repository.savedNickname())
     }
 
     @Test

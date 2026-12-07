@@ -56,6 +56,18 @@ internal data class CanvasTransform(val scale: Float, val offset: Offset) {
 
     fun pan(delta: Offset): CanvasTransform = copy(offset = offset + delta)
 
+    /**
+     * Якщо точка полотна [point] на екрані ближче за [margin] до краю вікна [viewport] чи поза ним,
+     * зсуває полотно так, щоб точка стала в центр вікна; інакше вигляд не змінюється.
+     * Так вибрана зірка не ховається під карткою вузла, що зменшує полотно на телефоні.
+     */
+    fun keepVisible(point: Offset, viewport: Size, margin: Float): CanvasTransform {
+        val screen = point * scale + offset
+        val visible = screen.x in margin..(viewport.width - margin) && screen.y in margin..(viewport.height - margin)
+        if (visible) return this
+        return copy(offset = Offset(viewport.width / 2f, viewport.height / 2f) - point * scale)
+    }
+
     companion object {
         /**
          * Початковий вигляд: дерево цілком у вікні й по центру, але не дрібніше за [minScale]
