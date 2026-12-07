@@ -4,6 +4,7 @@ package com.darkmatter.nodus.data.api
 import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
@@ -32,6 +33,9 @@ class RoadmapApi(private val client: HttpClient) {
             parameter("level", level?.name)
         }.body()
     }
+
+    suspend fun getPublicRoadmap(id: String): PublicRoadmapFullDto =
+        client.get("/api/public-roadmaps/$id").body()
 
     /**
      * Запускає фонову генерацію: бекенд одразу відповідає 202 і Generation (без дерева).

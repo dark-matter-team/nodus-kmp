@@ -43,7 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.ui.screens.CatalogScreen
+import com.darkmatter.nodus.ui.screens.catalog.CatalogScreen
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
 import com.darkmatter.nodus.ui.screens.profile.ProfileScreen
 import com.darkmatter.nodus.ui.screens.profile.ProfileViewModel
@@ -105,7 +105,6 @@ fun AppShell(
     val username by viewModel.username.collectAsState()
     // rememberSaveable: вибрана вкладка переживає поворот екрана й перезапуск процесу на Android
     var selectedTab by rememberSaveable { mutableStateOf(ShellTab.GoalLab) }
-    val onOpenSettings = { selectedTab = ShellTab.Profile }
     // Тему беремо з CompositionLocal, який надає App(): AppNavHost про тему нічого не знає
     val themeState = LocalThemeState.current
     val isDarkTheme = themeState.isDark
@@ -129,7 +128,6 @@ fun AppShell(
                     )
                     TabContent(
                         tab = selectedTab,
-                        onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
                         profileViewModel = profileViewModel,
@@ -141,7 +139,6 @@ fun AppShell(
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                     TabContent(
                         tab = selectedTab,
-                        onOpenSettings = onOpenSettings,
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
                         profileViewModel = profileViewModel,
@@ -157,7 +154,6 @@ fun AppShell(
 @Composable
 private fun TabContent(
     tab: ShellTab,
-    onOpenSettings: () -> Unit,
     onOpenRoadmap: (String) -> Unit,
     onNewGoal: (() -> Unit)?,
     profileViewModel: ProfileViewModel,
@@ -166,7 +162,7 @@ private fun TabContent(
     Box(modifier = modifier) {
         when (tab) {
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
-            ShellTab.StarMap -> CatalogScreen(onOpenSettings = onOpenSettings)
+            ShellTab.StarMap -> CatalogScreen()
             ShellTab.Focus -> Text("Focus (заглушка)")
             ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel)
         }

@@ -7,6 +7,7 @@ import com.darkmatter.nodus.data.api.RoadmapApi
 import com.darkmatter.nodus.data.model.CreateGenerationRequest
 import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
@@ -19,6 +20,8 @@ class RoadmapRepository(private val api: RoadmapApi) {
         tag: String? = null,
         level: KnowledgeLevel? = null,
     ): ApiResult<List<PublicRoadmapSummaryDto>> = apiCall { api.getPublicRoadmaps(search, tag, level) }
+
+    suspend fun getPublicRoadmap(id: String): ApiResult<PublicRoadmapFullDto> = apiCall { api.getPublicRoadmap(id) }
 
     /**
      * Запускає фонову генерацію дерева під ціль. Повертає Generation зі статусом Queued;
