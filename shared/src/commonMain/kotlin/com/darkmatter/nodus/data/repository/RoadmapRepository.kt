@@ -9,6 +9,7 @@ import com.darkmatter.nodus.data.model.GenerationDto
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.data.model.PublicRoadmapFullDto
 import com.darkmatter.nodus.data.model.PublicRoadmapSummaryDto
+import com.darkmatter.nodus.data.model.PublishRoadmapRequest
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
@@ -57,4 +58,8 @@ class RoadmapRepository(private val api: RoadmapApi) {
         apiCall { api.updateRoadmapStatus(id, status) }
 
     suspend fun deleteRoadmap(id: String): ApiResult<Unit> = apiCall { api.deleteRoadmap(id) }
+
+    /** 400 з причиною (порожня чи задовга назва, дерево без вузлів), 404 для чужого дерева. */
+    suspend fun publishRoadmap(id: String, request: PublishRoadmapRequest): ApiResult<PublicRoadmapSummaryDto> =
+        apiCall { api.publishRoadmap(id, request) }
 }
