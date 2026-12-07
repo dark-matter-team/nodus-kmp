@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Колір країв логотипа "logo dark": фон адаптивної іконки зливається з картинкою -->
+    <color name="ic_launcher_background">#040955</color>
+</resources>

@@ -26,6 +26,14 @@ data object PasswordChangedRoute
 @Serializable
 data object MainRoute
 
+/** Онбординг після входу, крок 1: перевірка дерев і форма генерації (KNU-118). */
+@Serializable
+data object GuidedOnboardingRoute
+
+/** Онбординг після входу, кроки 2 і 3 на щойно згенерованому дереві. */
+@Serializable
+data class GuidedTreeRoute(val roadmapId: String)
+
 @Serializable
 data object GenerationRoute
 

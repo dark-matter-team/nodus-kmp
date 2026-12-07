@@ -1,11 +1,22 @@
 package com.darkmatter.nodus
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.darkmatter.nodus.core.auth.GoogleDesktopClient
 import com.darkmatter.nodus.core.auth.LocalGoogleDesktopClient
 import com.darkmatter.nodus.core.config.ApiConfig
+import javax.imageio.ImageIO
+
+// Іконка вікна й панелі задач; іконки інсталяторів задані в build.gradle.kts (desktopApp/icons)
+private val appIcon: Painter by lazy {
+    val image = requireNotNull(object {}.javaClass.getResourceAsStream("/app_icon.png")) { "app_icon.png not found" }
+        .use { ImageIO.read(it) }
+    BitmapPainter(image.toComposeImageBitmap())
+}
 
 fun main() = application {
     // Адреса бекенда з local.properties (api.baseUrl) через jvmArgs у build.gradle.kts
@@ -18,6 +29,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "Nodus",
+        icon = appIcon,
     ) {
         CompositionLocalProvider(LocalGoogleDesktopClient provides googleClient) {
             App()

@@ -14,6 +14,8 @@ import com.darkmatter.nodus.core.session.SessionManager
 import com.darkmatter.nodus.data.repository.GenerationTracker
 import com.darkmatter.nodus.data.storage.OnboardingStorage
 import com.darkmatter.nodus.ui.onboarding.OnboardingScreen
+import com.darkmatter.nodus.ui.onboarding.guided.GuidedGate
+import com.darkmatter.nodus.ui.onboarding.guided.GuidedOnboardingScreen
 import com.darkmatter.nodus.ui.screens.auth.ForgotPasswordScreen
 import com.darkmatter.nodus.ui.screens.auth.LoginScreen
 import com.darkmatter.nodus.ui.screens.auth.NewPasswordScreen
@@ -38,15 +40,31 @@ fun AppNavHost(
         resolveStartDestination(
             onboardingCompleted = onboardingStorage.isCompleted(),
             isLoggedIn = sessionManager.isLoggedIn.value,
+            guidedCompleted = onboardingStorage.isGuidedCompleted(),
         )
     }
 
-    // Вихід з акаунта або 401 на будь-якому екрані: сесія завершилась, ведемо на вхід
+    // Вихід з акаунта або 401 на будь-якому екрані: сесія завершилась, ведемо на вхід.
+    // Онбординг після входу скидаємо: наступний акаунт на цьому пристрої може бути без дерев
     LaunchedEffect(navController) {
         sessionManager.isLoggedIn
             .drop(1)
             .filter { isLoggedIn -> !isLoggedIn }
-            .collect { navController.navigateToLogin() }
+            .collect {
+                onboardingStorage.resetGuided()
+                navController.navigateToLogin()
+            }
+    }
+
+    // Онбординг після входу пройдено, пропущено чи не потрібен (дерева вже є): більше не показуємо
+    val finishGuided: () -> Unit = {
+        onboardingStorage.setGuidedCompleted()
+        navController.navigate(MainRoute) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
+    val afterSignIn: () -> Unit = {
+        navController.navigateToMain(guided = !onboardingStorage.isGuidedCompleted())
     }
 
     // Один раз за запуск, якщо користувач уже увійшов: чи не триває збережена генерація (п. 5 контракту).
@@ -69,6 +87,7 @@ fun AppNavHost(
                     val next = resolveStartDestination(
                         onboardingCompleted = true,
                         isLoggedIn = sessionManager.isLoggedIn.value,
+                        guidedCompleted = onboardingStorage.isGuidedCompleted(),
                     )
                     navController.navigate(next) {
                         // Прибираємо онбординг зі стеку, щоб "назад" не повертало на слайди
@@ -80,7 +99,7 @@ fun AppNavHost(
 
         composable<LoginRoute> {
             LoginScreen(
-                onLoggedIn = { navController.navigateToMain() },
+                onLoggedIn = afterSignIn,
                 onOpenRegister = { navController.navigate(RegisterRoute) },
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
             )
@@ -105,6 +124,35 @@ fun AppNavHost(
             )
         }
 
+        // Онбординг після входу: крок 1 це форма генерації з KNU-40, її "Back" пропускає онбординг
+        composable<GuidedOnboardingRoute> {
+            GuidedGate(
+                onHasTrees = finishGuided,
+                // Без мережі не знаємо, чи є дерева: пускаємо в застосунок і перевіримо наступного разу
+                onUnavailable = {
+                    navController.navigate(MainRoute) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                },
+            ) {
+                GenerationScreen(
+                    onBack = finishGuided,
+                    onRoadmapReady = { roadmapId ->
+                        navController.navigate(GuidedTreeRoute(roadmapId)) {
+                            popUpTo<GuidedOnboardingRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+        }
+
+        composable<GuidedTreeRoute> { entry ->
+            GuidedOnboardingScreen(
+                roadmapId = entry.toRoute<GuidedTreeRoute>().roadmapId,
+                onFinished = finishGuided,
+            )
+        }
+
         composable<RoadmapRoute> { entry ->
             RoadmapScreen(
                 roadmapId = entry.toRoute<RoadmapRoute>().roadmapId,
@@ -115,7 +163,7 @@ fun AppNavHost(
 
         composable<RegisterRoute> {
             RegisterScreen(
-                onRegistered = { navController.navigateToMain() },
+                onRegistered = afterSignIn,
                 onOpenLogin = { navController.popBackStack() },
             )
         }
@@ -165,9 +213,12 @@ fun AppNavHost(
 /**
  * Стартовий екран без мережевих запитів, щоб застосунок запускався офлайн:
  * спершу онбординг (лише при першому запуску), потім вхід або одразу каталог, якщо є сесія.
+ * Якщо сесія є, але онбординг після входу на цьому пристрої ще не пройдено, спершу він
+ * (сам перевірить, чи в акаунті вже є дерева).
  */
-private fun resolveStartDestination(onboardingCompleted: Boolean, isLoggedIn: Boolean): Any = when {
+private fun resolveStartDestination(onboardingCompleted: Boolean, isLoggedIn: Boolean, guidedCompleted: Boolean): Any = when {
     !onboardingCompleted -> OnboardingRoute
+    isLoggedIn && !guidedCompleted -> GuidedOnboardingRoute
     isLoggedIn -> MainRoute
     else -> LoginRoute
 }
@@ -179,9 +230,12 @@ private fun NavHostController.navigateToLogin() {
     }
 }
 
-/** Після входу чи реєстрації auth-екрани прибираються зі стеку, щоб "назад" не повертало на них. */
-private fun NavHostController.navigateToMain() {
-    navigate(MainRoute) {
+/**
+ * Після входу чи реєстрації auth-екрани прибираються зі стеку, щоб "назад" не повертало на них.
+ * [guided]: спершу онбординг після входу (KNU-118), а не головний екран.
+ */
+private fun NavHostController.navigateToMain(guided: Boolean) {
+    navigate(if (guided) GuidedOnboardingRoute else MainRoute) {
         popUpTo<LoginRoute> { inclusive = true }
     }
 }

@@ -175,6 +175,17 @@ internal fun TreeCanvas(
     }
 }
 
+/**
+ * Одна зірка поза полотном (легенда станів в онбордингу, заголовок чеклиста), намальована так само,
+ * як на дереві. [active]: доступний вузол виглядає як вибраний (Active).
+ */
+@Composable
+internal fun StarIcon(status: NodeStatus, active: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawStar(center, status, radius = size.minDimension / 2f * 0.85f, selected = active && status == NodeStatus.Available)
+    }
+}
+
 private class StarStyle(val border: Color, val fill: Color)
 
 /** Стани з макета "Frame 2": Active це доступний вузол, відкритий зараз. */
