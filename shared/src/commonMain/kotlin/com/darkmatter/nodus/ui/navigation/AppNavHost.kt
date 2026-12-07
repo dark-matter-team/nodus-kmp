@@ -14,8 +14,6 @@ import com.darkmatter.nodus.core.session.SessionManager
 import com.darkmatter.nodus.data.repository.GenerationTracker
 import com.darkmatter.nodus.data.storage.OnboardingStorage
 import com.darkmatter.nodus.ui.onboarding.OnboardingScreen
-import com.darkmatter.nodus.ui.screens.CatalogScreen
-import com.darkmatter.nodus.ui.screens.SettingsScreen
 import com.darkmatter.nodus.ui.screens.auth.ForgotPasswordScreen
 import com.darkmatter.nodus.ui.screens.auth.LoginScreen
 import com.darkmatter.nodus.ui.screens.auth.NewPasswordScreen
@@ -89,7 +87,6 @@ fun AppNavHost(
         }
         composable<MainRoute> {
             AppShell(
-                onOpenSettings = { navController.navigate(SettingsRoute) },
                 onOpenRoadmap = { roadmapId -> navController.navigate(RoadmapRoute(roadmapId)) },
                 onNewGoal = { navController.navigate(GenerationRoute) },
             )
@@ -160,18 +157,6 @@ fun AppNavHost(
             PasswordChangedScreen(
                 // Повертаємось на вже наявний у стеку екран входу
                 onSignIn = { navController.popBackStack<LoginRoute>(inclusive = false) },
-            )
-        }
-
-        composable<CatalogRoute> {
-            CatalogScreen(
-                onOpenSettings = { navController.navigate(SettingsRoute) },
-            )
-        }
-
-        composable<SettingsRoute> {
-            SettingsScreen(
-                onBack = { navController.popBackStack() },
             )
         }
     }
