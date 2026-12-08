@@ -124,7 +124,7 @@ fun AppNavHost(
             )
         }
 
-        // Онбординг після входу: крок 1 це форма генерації з KNU-40, її "Back" пропускає онбординг
+        // Онбординг після входу: крок 1 це форма генерації з KNU-40, її SKIP пропускає онбординг
         composable<GuidedOnboardingRoute> {
             GuidedGate(
                 onHasTrees = finishGuided,
@@ -137,6 +137,7 @@ fun AppNavHost(
             ) {
                 GenerationScreen(
                     onBack = finishGuided,
+                    guided = true,
                     onRoadmapReady = { roadmapId ->
                         navController.navigate(GuidedTreeRoute(roadmapId)) {
                             popUpTo<GuidedOnboardingRoute> { inclusive = true }
