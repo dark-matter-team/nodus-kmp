@@ -18,8 +18,21 @@ internal val ExampleTags = listOf(
 
 internal const val COMPACT_TAG_COUNT = 6
 
-/** Варіанти "Time Commitment" з макета, годин на тиждень. */
-internal val HoursOptions = listOf(2, 5, 10)
+/** Значення повзунка "Time Commitment": "1 hr/week", "12 hrs/week". */
+internal fun hoursPerWeekText(hours: Int): String = if (hours == 1) "1 hr/week" else "$hours hrs/week"
+
+/** Скільки це в середньому на день, до хвилини: "≈ 9 min a day", "≈ 1 h 26 min a day", "≈ 5 h a day". */
+internal fun perDayLabel(hoursPerWeek: Int): String {
+    val minutes = (hoursPerWeek * 60 + 3) / 7
+    val h = minutes / 60
+    val m = minutes % 60
+    val amount = when {
+        h == 0 -> "$m min"
+        m == 0 -> "$h h"
+        else -> "$h h $m min"
+    }
+    return "≈ $amount a day"
+}
 
 /**
  * Тап по темі: порожнє поле отримує тему, до введеного тексту вона дописується через кому.

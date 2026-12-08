@@ -171,8 +171,20 @@ private fun GoalForm(
             GoalFormCard("Knowledge Level", palette, Modifier.fillMaxWidth(), cardTitle) {
                 LevelChips(form.knowledgeLevel, onKnowledgeLevelChange, chipText)
             }
-            GoalFormCard("Time Commitment", palette, Modifier.fillMaxWidth(), cardTitle) {
-                HoursChips(HoursOptions, form.hoursPerWeek, onHoursPerWeekChange, palette, chipText)
+            GoalFormCard(
+                title = "Time Commitment",
+                palette = palette,
+                modifier = Modifier.fillMaxWidth(),
+                titleSize = cardTitle,
+                trailing = { HoursBadge(form.hoursPerWeek, palette, if (expanded) 18.sp else 16.sp) },
+            ) {
+                HoursSlider(
+                    hours = form.hoursPerWeek,
+                    range = GenerationForm.MIN_HOURS..GenerationForm.MAX_HOURS,
+                    onChange = onHoursPerWeekChange,
+                    palette = palette,
+                    labelSize = chipText,
+                )
             }
         }
     }

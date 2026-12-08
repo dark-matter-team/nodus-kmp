@@ -1,5 +1,6 @@
 package com.darkmatter.nodus.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,10 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +51,7 @@ import com.darkmatter.nodus.ui.theme.iosevkaCharonFontFamily
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import com.darkmatter.nodus.ui.theme.outerShadow
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
+import kotlin.math.roundToInt
 
 /**
  * Елементи форми "Describe your goal" з макетів "Android/Desktop Onboarding 1" (темна й світла версії):
@@ -62,9 +67,9 @@ internal class GoalFormPalette(
     val fieldFill: Color,
     val fieldText: Color,
     val placeholder: Color,
-    val chipText: Color,
-    val chipBorder: Color,
-    val chipSelectedFill: Color,
+    val trackActive: Brush,
+    val trackInactive: Color,
+    val thumbBorder: Color,
     val tagFill: Color,
     val tagText: Color,
     val outline: Color,
@@ -81,9 +86,9 @@ internal class GoalFormPalette(
             fieldFill = Color(0xFF9984FF).copy(alpha = 0.47f),
             fieldText = Color(0xFFE6DDF8),
             placeholder = Color(0xFFA6ADEB).copy(alpha = 0.75f),
-            chipText = Color.White,
-            chipBorder = Color.White,
-            chipSelectedFill = Color.White.copy(alpha = 0.25f),
+            trackActive = Brush.horizontalGradient(listOf(Color(0xFF6A51E8), Color(0xFFB39CFF))),
+            trackInactive = Color.White.copy(alpha = 0.25f),
+            thumbBorder = Color(0xFF8B74F0),
             tagFill = Color(0xFFEAE1FB).copy(alpha = 0.4f),
             tagText = Color(0xFFB3BBEB),
             outline = Color(0xFF7D8BD6),
@@ -101,9 +106,9 @@ internal class GoalFormPalette(
             fieldFill = Color.White.copy(alpha = 0.55f),
             fieldText = Color(0xFF3F1C5A),
             placeholder = Color(0xFF9C6FB4),
-            chipText = Color(0xFF652C81),
-            chipBorder = Color(0xFF9C6FB4),
-            chipSelectedFill = Color(0xFF652C81).copy(alpha = 0.16f),
+            trackActive = Brush.horizontalGradient(listOf(Color(0xFF9941B4), Color(0xFF672484))),
+            trackInactive = Color(0xFF652C81).copy(alpha = 0.2f),
+            thumbBorder = Color(0xFF8A3AAE),
             tagFill = Color.White.copy(alpha = 0.55f),
             tagText = Color(0xFF652C81),
             outline = Color(0xFF8C5BB4),
@@ -146,13 +151,14 @@ internal fun goalFormTextStyle(color: Color, fontSize: TextUnit, bold: Boolean =
 internal fun khandTextStyle(color: Color, fontSize: TextUnit, align: TextAlign = TextAlign.Center): TextStyle =
     onboardingTextStyle(khandFontFamily(), fontSize, color, shadowOffsetY = 2.dp, fontWeight = FontWeight.Medium, textAlign = align)
 
-/** Скляна картка з макета ("Knowledge Level", "Time Commitment"): біла заливка soft-light і тінь; [title] null без заголовка. */
+/** Скляна картка з макета ("Knowledge Level", "Time Commitment"): біла заливка soft-light і тінь; [title] null без заголовка, [trailing] праворуч від нього. */
 @Composable
 internal fun GoalFormCard(
     title: String?,
     palette: GoalFormPalette,
     modifier: Modifier = Modifier,
     titleSize: TextUnit = 20.sp,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -162,7 +168,12 @@ internal fun GoalFormCard(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        title?.let { BasicText(it, style = goalFormTextStyle(palette.cardTitle, titleSize)) }
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(title, style = goalFormTextStyle(palette.cardTitle, titleSize), modifier = Modifier.weight(1f))
+                trailing?.invoke()
+            }
+        }
         content()
     }
 }
@@ -246,29 +257,77 @@ internal fun LevelChips(
     }
 }
 
-/** Варіанти "Time Commitment": прозорі чипи з рамкою, вибраний із заливкою. */
+/**
+ * "Time Commitment": повзунок цілих годин на тиждень у межах бекенда ([range]), без рисок кроків.
+ * Значення показує бейдж біля заголовка картки ([HoursBadge]); під повзунком межі й скільки це в день.
+ */
 @Composable
-internal fun HoursChips(
-    options: List<Int>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
+internal fun HoursSlider(
+    hours: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
     palette: GoalFormPalette,
-    fontSize: TextUnit,
+    labelSize: TextUnit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        options.forEach { hours ->
-            val isSelected = hours == selected
-            ChipBox(
-                text = "$hours hrs/week",
-                textColor = palette.chipText,
-                fill = SolidColor(if (isSelected) palette.chipSelectedFill else Color.Transparent),
-                border = if (isSelected) 2.dp else 0.5.dp,
-                borderColor = palette.chipBorder,
-                fontSize = fontSize,
-                enabled = true,
-                onClick = { onSelect(hours) },
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = hours.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = range.last - range.first - 1,
+            thumb = { SliderThumb(palette) },
+            track = { state ->
+                val span = state.valueRange.endInclusive - state.valueRange.start
+                SliderTrack((state.value - state.valueRange.start) / span, palette)
+            },
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("${range.first} h", style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
+            BasicText(
+                text = perDayLabel(hours),
+                style = khandTextStyle(palette.description, labelSize).copy(shadow = null),
                 modifier = Modifier.weight(1f),
             )
+            BasicText("${range.last} h", style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
+        }
+    }
+}
+
+/** Бейдж зі значенням повзунка праворуч від заголовка "Time Commitment". */
+@Composable
+internal fun HoursBadge(hours: Int, palette: GoalFormPalette, fontSize: TextUnit) {
+    BasicText(
+        text = hoursPerWeekText(hours),
+        style = khandTextStyle(palette.actionText, fontSize).copy(shadow = null),
+        maxLines = 1,
+        modifier = Modifier
+            .clip(TagShape)
+            .background(palette.trackActive, TagShape)
+            .padding(horizontal = 14.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun SliderThumb(palette: GoalFormPalette) {
+    Box(
+        Modifier
+            .size(26.dp)
+            .outerShadow(CircleShape, DropShadow)
+            .background(Color.White, CircleShape)
+            .border(3.dp, palette.thumbBorder, CircleShape),
+    )
+}
+
+/** Доріжка: пройдена частина ([fraction] від початку) градієнтом, решта напівпрозора. */
+@Composable
+private fun SliderTrack(fraction: Float, palette: GoalFormPalette) {
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        val corner = CornerRadius(size.height / 2f)
+        drawRoundRect(palette.trackInactive, cornerRadius = corner)
+        val activeWidth = size.width * fraction.coerceIn(0f, 1f)
+        if (activeWidth > 0f) {
+            drawRoundRect(palette.trackActive, size = Size(activeWidth, size.height), cornerRadius = corner)
         }
     }
 }
