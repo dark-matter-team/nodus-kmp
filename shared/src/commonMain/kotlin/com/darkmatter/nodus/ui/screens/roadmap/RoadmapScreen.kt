@@ -33,7 +33,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
+import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NodusColors
 
@@ -60,6 +63,8 @@ fun RoadmapScreen(
     val state by viewModel.uiState.collectAsState()
     var selectedNodeId by rememberSaveable(roadmapId) { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    // Вузол, видалення якого чекає підтвердження в діалозі
+    var confirmDeleteId by rememberSaveable(roadmapId) { mutableStateOf<String?>(null) }
 
     // Помилки відміток і завершення (400/403 з текстом бекенда) та вітання із завершеним деревом
     val message = (state as? RoadmapUiState.Content)?.message
@@ -69,9 +74,18 @@ fun RoadmapScreen(
             viewModel.onMessageShown()
         }
     }
+    // Щойно доданий вузол стає вибраним: полотно підсуває його у видиму частину, картка показує його кроки
+    val createdNodeId = (state as? RoadmapUiState.Content)?.createdNodeId
+    LaunchedEffect(createdNodeId) {
+        if (createdNodeId != null) {
+            selectedNodeId = createdNodeId
+            viewModel.onCreatedNodeShown()
+        }
+    }
 
     val dark = LocalThemeState.current.isDark
     val headerColor = if (dark) NodusColors.TreeLabel else LightHeader
+    val palette = if (dark) GoalLabPalette.Dark else GoalLabPalette.Light
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().treeBackdrop(dark))
         when (val s = state) {
@@ -91,6 +105,9 @@ fun RoadmapScreen(
                     state = s,
                     onToggleItem = viewModel::toggleItem,
                     onComplete = viewModel::completeNode,
+                    onAddAfter = { viewModel.openNewNode(parentId = it) },
+                    onEdit = viewModel::openEditNode,
+                    onDelete = { confirmDeleteId = it },
                     selectedNodeId = selectedNodeId,
                     onSelect = { selectedNodeId = it },
                     wide = maxWidth >= WideLayout,
@@ -110,9 +127,43 @@ fun RoadmapScreen(
                 color = headerColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (state is RoadmapUiState.Content) {
+                // Новий вузол іде після вибраного; без вибору стає на початок дерева. У діалозі батька можна змінити
+                PillButton(
+                    text = "+ NODE",
+                    fill = palette.accentFill,
+                    textColor = palette.accentText,
+                    enabled = true,
+                    onClick = { viewModel.openNewNode(parentId = selectedNodeId) },
+                    height = 34.dp,
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+                )
+            }
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+    }
+
+    val content = state as? RoadmapUiState.Content ?: return
+    content.editor?.let { editor ->
+        NodeEditorDialog(
+            node = content.roadmap.nodes.firstOrNull { it.id == editor.nodeId },
+            nodes = content.roadmap.nodes,
+            editor = editor,
+            onSave = viewModel::saveNode,
+            onDismiss = viewModel::closeEditor,
+        )
+    }
+    // Після видалення вузла вже нема в дереві, тож діалог зникає сам
+    content.roadmap.nodes.firstOrNull { it.id == confirmDeleteId }?.let { node ->
+        DeleteNodeDialog(
+            node = node,
+            deleting = content.deletingNodeId == node.id,
+            onDelete = { viewModel.deleteNode(node.id) },
+            onDismiss = { confirmDeleteId = null },
+        )
     }
 }
 
@@ -121,6 +172,9 @@ private fun TreeWithSheet(
     state: RoadmapUiState.Content,
     onToggleItem: (String) -> Unit,
     onComplete: (String) -> Unit,
+    onAddAfter: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onDelete: (String) -> Unit,
     selectedNodeId: String?,
     onSelect: (String?) -> Unit,
     wide: Boolean,
@@ -134,6 +188,9 @@ private fun TreeWithSheet(
             onClose = onClose,
             onToggleItem = onToggleItem,
             onComplete = onComplete,
+            onAddAfter = onAddAfter,
+            onEdit = onEdit,
+            onDelete = onDelete,
             pendingItemIds = state.pendingItemIds,
             completing = state.completingNodeId != null,
             modifier = sheetModifier,
