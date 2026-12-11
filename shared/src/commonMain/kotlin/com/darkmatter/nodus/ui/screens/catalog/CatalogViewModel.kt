@@ -100,6 +100,15 @@ class CatalogViewModel(
         _query.value = value
     }
 
+    /**
+     * Повернення на вкладку: стрічка й свої дерева перечитуються, бо дерево могли щойно опублікувати,
+     * зняти чи видалити в Goal Lab. Старий список лишається на екрані, поки йде запит. Під час першого
+     * завантаження нічого не робить: воно вже йде.
+     */
+    fun refresh() {
+        if (_uiState.value !is CatalogUiState.Loading) retries.update { it + 1 }
+    }
+
     fun retry() {
         _uiState.value = CatalogUiState.Loading
         retries.update { it + 1 }

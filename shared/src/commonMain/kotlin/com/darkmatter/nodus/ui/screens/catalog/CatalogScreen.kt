@@ -102,6 +102,8 @@ fun CatalogScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val ownIds = (state as? CatalogUiState.Content)?.ownIds.orEmpty()
 
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     // Копія вже в акаунті: одразу відкриваємо її на полотні, у Goal Lab вона теж з'явиться
     LaunchedEffect(clone.clonedRoadmapId) {
         clone.clonedRoadmapId?.let {
