@@ -11,6 +11,7 @@ import com.darkmatter.nodus.data.repository.NodeRepository
 import com.darkmatter.nodus.data.repository.RoadmapRepository
 import com.darkmatter.nodus.data.storage.OnboardingStorage
 import com.darkmatter.nodus.data.storage.PendingGenerationStorage
+import com.darkmatter.nodus.data.storage.ThemeStorage
 import com.darkmatter.nodus.data.storage.TokenStorage
 import com.darkmatter.nodus.data.storage.UserStorage
 import com.russhwolf.settings.Settings
@@ -44,4 +45,6 @@ object AppContainer {
     val authRepository by lazy { AuthRepository(authApi, sessionManager, userStorage) }
 
     val onboardingStorage by lazy { OnboardingStorage(settings) }
+
+    val themeStorage by lazy { ThemeStorage(settings) }
 }

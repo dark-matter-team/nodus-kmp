@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Тема застосунку темна незалежно від системної, тому іконки системних панелей завжди світлі
+        // Іконки системних панелей спершу світлі (вхід і онбординг темні); далі їх перемикає SystemBarsAppearance за темою
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
