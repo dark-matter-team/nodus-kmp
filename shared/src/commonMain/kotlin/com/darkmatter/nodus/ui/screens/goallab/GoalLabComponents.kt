@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +50,10 @@ import com.darkmatter.nodus.ui.screens.auth.softLightFill
 import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.iosevkaCharonFontFamily
 import com.darkmatter.nodus.ui.theme.outerShadow
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_delete
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Shadow as TextShadow
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
 
@@ -140,7 +147,18 @@ internal fun GlassCard(modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
-/** Кнопка-пігулка з макета: Open з градієнтом, Archive і Delete світлі. */
+/** Червона заливка небезпечних дій (Delete, Delete account), як плашка Advanced у формі цілі. */
+internal val DangerFill = Brush.horizontalGradient(
+    0f to Color(0xFFC71517).copy(alpha = 0.85f),
+    0.5f to Color(0xFF951B1D).copy(alpha = 0.85f),
+    1f to Color(0xFFC71517).copy(alpha = 0.85f),
+)
+internal val DangerText = Color(0xFFFFE3EA)
+
+/**
+ * Кнопка-пігулка з макета: Open з градієнтом, Archive світла, Delete червона ([DangerFill]).
+ * [icon] малюється перед текстом кольором тексту; [leading] для іншого вмісту (індикатор, коло з плюсом).
+ */
 @Composable
 internal fun PillButton(
     text: String,
@@ -151,7 +169,10 @@ internal fun PillButton(
     modifier: Modifier = Modifier,
     height: Dp = 28.dp,
     fontSize: TextUnit = 14.sp,
-    leading: (@Composable () -> Unit)? = null,
+    icon: DrawableResource? = null,
+    leading: (@Composable () -> Unit)? = icon?.let { res ->
+        { Icon(painterResource(res), contentDescription = null, tint = textColor, modifier = Modifier.size(fontSize.value.dp * 1.15f)) }
+    },
 ) {
     Row(
         modifier = modifier
@@ -167,6 +188,27 @@ internal fun PillButton(
     ) {
         leading?.invoke()
         Text(text, style = goalLabTextStyle(textColor, fontSize), maxLines = 1)
+    }
+}
+
+/**
+ * Кругла червона кнопка з кошиком: видалення, яке впізнається без підпису й займає мало місця в ряду кнопок.
+ * [description] читає екранний диктор.
+ */
+@Composable
+internal fun DeleteIconButton(enabled: Boolean, onClick: () -> Unit, description: String, size: Dp = 28.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .alpha(if (enabled) 1f else 0.5f)
+            .outerShadow(CircleShape, DropShadow)
+            .clip(CircleShape)
+            .background(DangerFill)
+            .clickable(enabled = enabled, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(Res.drawable.ic_delete), contentDescription = null, tint = DangerText, modifier = Modifier.size(size * 0.6f))
     }
 }
 

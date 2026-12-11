@@ -40,9 +40,13 @@ import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.ui.screens.goallab.GlassCard
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
+import com.darkmatter.nodus.ui.screens.goallab.DeleteIconButton
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 import com.darkmatter.nodus.ui.theme.LocalThemeState
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_add
+import nodus.shared.generated.resources.ic_edit
 
 // Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
 // квадратні чекбокси. Опису, часу й ресурсів у макеті немає, вони в тому ж стилі
@@ -208,22 +212,40 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
     }
 }
 
-/** Дії з вузлом: новий крок після нього, редагування, видалення (світлі пігулки, як Archive і Delete у Goal Lab). */
+/**
+ * Дії з вузлом: новий крок після нього (головна, з градієнтом), редагування і червоний кошик у кінці ряду,
+ * як на картках Goal Lab.
+ */
 @Composable
 private fun NodeActions(onAddAfter: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("+ STEP AFTER" to onAddAfter, "EDIT" to onEdit, "DELETE" to onDelete).forEach { (text, onClick) ->
-            PillButton(
-                text = text,
-                fill = SolidColor(GoalLabPalette.Dark.pillFill),
-                textColor = GoalLabPalette.Dark.pillText,
-                enabled = true,
-                onClick = onClick,
-                modifier = Modifier.weight(if (text.startsWith("+")) 1.4f else 1f),
-                height = 32.dp,
-                fontSize = 14.sp,
-            )
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillButton(
+            text = "STEP AFTER",
+            fill = GoalLabPalette.Dark.accentFill,
+            textColor = GoalLabPalette.Dark.accentText,
+            enabled = true,
+            onClick = onAddAfter,
+            modifier = Modifier.weight(1.3f),
+            height = 34.dp,
+            fontSize = 14.sp,
+            icon = Res.drawable.ic_add,
+        )
+        PillButton(
+            text = "EDIT",
+            fill = SolidColor(GoalLabPalette.Dark.pillFill),
+            textColor = GoalLabPalette.Dark.pillText,
+            enabled = true,
+            onClick = onEdit,
+            modifier = Modifier.weight(1f),
+            height = 34.dp,
+            fontSize = 14.sp,
+            icon = Res.drawable.ic_edit,
+        )
+        DeleteIconButton(enabled = true, onClick = onDelete, description = "Delete node", size = 34.dp)
     }
 }
 

@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,6 +52,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.ui.onboarding.onboardingTextStyle
 import com.darkmatter.nodus.ui.screens.auth.softLightFill
+import com.darkmatter.nodus.ui.screens.goallab.DangerFill
+import com.darkmatter.nodus.ui.screens.goallab.DangerText
+import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.iosevkaCharonFontFamily
 import com.darkmatter.nodus.ui.theme.khandFontFamily
@@ -559,6 +563,7 @@ internal fun ActionFormButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    danger: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -567,7 +572,9 @@ internal fun ActionFormButton(
             .outerShadow(ButtonShape, DropShadow)
             .drawBehind {
                 val corner = CornerRadius(10.dp.toPx())
-                if (palette.dark) {
+                if (danger) {
+                    drawRoundRect(DangerFill, cornerRadius = corner)
+                } else if (palette.dark) {
                     ActionFillDark.forEach { drawRoundRect(it, cornerRadius = corner, blendMode = BlendMode.Softlight) }
                 } else {
                     drawRoundRect(ActionFillLight, cornerRadius = corner)
@@ -580,7 +587,62 @@ internal fun ActionFormButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        BasicText(text, style = khandTextStyle(palette.actionText, fontSize), maxLines = 1)
+        BasicText(text, style = khandTextStyle(if (danger) DangerText else palette.actionText, fontSize), maxLines = 1)
+    }
+}
+
+/** CANCEL і головна дія діалогу; поки йде запит, на дії крутиться індикатор, обидві кнопки вимкнені. */
+@Composable
+internal fun GoalFormDialogButtons(
+    palette: GoalFormPalette,
+    confirm: String,
+    busy: Boolean,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    danger: Boolean = false,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlineFormButton("CANCEL", palette, 20.sp, onCancel, Modifier.weight(1f).height(44.dp), enabled = !busy)
+        ActionFormButton(
+            text = confirm,
+            palette = palette,
+            fontSize = 20.sp,
+            enabled = !busy,
+            onClick = onConfirm,
+            modifier = Modifier.weight(1f).height(44.dp),
+            danger = danger,
+            leading = if (busy) {
+                { CircularProgressIndicator(Modifier.size(18.dp), color = if (danger) DangerText else palette.actionText, strokeWidth = 2.dp) }
+            } else {
+                null
+            },
+        )
+    }
+}
+
+/**
+ * Підтвердження дії в стилі форми (видалення дерева, вузла, акаунта): заголовок, пояснення й дві кнопки.
+ * [danger]: незворотна дія, кнопка червона.
+ */
+@Composable
+internal fun GoalFormConfirmDialog(
+    title: String,
+    text: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    busy: Boolean = false,
+    danger: Boolean = true,
+) {
+    val palette = if (LocalThemeState.current.isDark) GoalFormPalette.Dark else GoalFormPalette.Light
+    GoalFormDialog(palette, onDismiss, dismissible = !busy) {
+        GoalFormDialogTitle(title, palette)
+        BasicText(
+            text = text,
+            style = khandTextStyle(palette.description, 17.sp).copy(lineHeight = 22.sp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        GoalFormDialogButtons(palette, confirm, busy, onCancel = onDismiss, onConfirm = onConfirm, danger = danger)
     }
 }
 

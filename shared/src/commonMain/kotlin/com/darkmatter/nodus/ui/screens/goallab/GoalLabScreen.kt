@@ -16,13 +16,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +39,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NebulaBackground
+import androidx.compose.foundation.layout.RowScope
+import com.darkmatter.nodus.ui.screens.GoalFormConfirmDialog
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_archive
+import nodus.shared.generated.resources.ic_arrow_forward
+import nodus.shared.generated.resources.ic_check
+import nodus.shared.generated.resources.ic_unarchive
+import nodus.shared.generated.resources.ic_upload
+import org.jetbrains.compose.resources.DrawableResource
 
 // Від цієї ширини вмісту шапка й кнопка New Goal як на десктопному макеті
 private val WideLayout = 600.dp
@@ -198,12 +205,19 @@ private fun RoadmapGrid(
                         modifier = Modifier.padding(start = 12.dp),
                         height = 26.dp,
                         fontSize = 13.sp,
+                        icon = if (roadmap.isPublic) Res.drawable.ic_check else Res.drawable.ic_upload,
                     )
                 },
             ) { enabled ->
-                PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
-                PillButton("Archive", SolidColor(palette.pillFill), palette.pillText, enabled, { onArchive(roadmap.id) }, Modifier.weight(1f))
-                PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+                CardActions(
+                    palette = palette,
+                    enabled = enabled,
+                    secondary = "Archive",
+                    secondaryIcon = Res.drawable.ic_archive,
+                    onOpen = { onOpen(roadmap.id) },
+                    onSecondary = { onArchive(roadmap.id) },
+                    onDelete = { onDelete(roadmap) },
+                )
             }
         }
         fullWidth("archive") {
@@ -222,9 +236,15 @@ private fun RoadmapGrid(
             }
             items(state.archivedRoadmaps, key = { it.id }) { roadmap ->
                 RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds) { enabled ->
-                    PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
-                    PillButton("Restore", SolidColor(palette.pillFill), palette.pillText, enabled, { onRestore(roadmap.id) }, Modifier.weight(1f))
-                    PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+                    CardActions(
+                        palette = palette,
+                        enabled = enabled,
+                        secondary = "Restore",
+                        secondaryIcon = Res.drawable.ic_unarchive,
+                        onOpen = { onOpen(roadmap.id) },
+                        onSecondary = { onRestore(roadmap.id) },
+                        onDelete = { onDelete(roadmap) },
+                    )
                 }
             }
         }
@@ -262,11 +282,30 @@ private fun ErrorState(message: String, palette: GoalLabPalette, onRetry: () -> 
 
 @Composable
 private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete \"$title\"?") },
-        text = { Text("The tree and all its progress will be deleted. This can't be undone.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    GoalFormConfirmDialog(
+        title = "DELETE TREE?",
+        text = "\"$title\" and all its progress will be deleted. This can't be undone.",
+        confirm = "DELETE",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
+}
+
+/**
+ * Кнопки картки дерева: Open (головна, ширша), Archive чи Restore, і червоний кошик у кінці ряду,
+ * щоб незворотну дію не натиснули випадково замість сусідньої.
+ */
+@Composable
+private fun RowScope.CardActions(
+    palette: GoalLabPalette,
+    enabled: Boolean,
+    secondary: String,
+    secondaryIcon: DrawableResource,
+    onOpen: () -> Unit,
+    onSecondary: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    PillButton("Open", palette.accentFill, palette.accentText, enabled, onOpen, Modifier.weight(1.2f), icon = Res.drawable.ic_arrow_forward)
+    PillButton(secondary, SolidColor(palette.pillFill), palette.pillText, enabled, onSecondary, Modifier.weight(1f), icon = secondaryIcon)
+    DeleteIconButton(enabled = enabled, onClick = onDelete, description = "Delete tree")
 }

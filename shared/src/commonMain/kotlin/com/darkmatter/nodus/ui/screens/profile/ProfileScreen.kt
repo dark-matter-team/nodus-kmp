@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
@@ -27,7 +26,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.darkmatter.nodus.data.model.UserDto
+import com.darkmatter.nodus.ui.screens.GoalFormConfirmDialog
+import com.darkmatter.nodus.ui.screens.goallab.DangerFill
+import com.darkmatter.nodus.ui.screens.goallab.DangerText
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 import com.darkmatter.nodus.ui.theme.LocalThemeState
@@ -62,9 +63,12 @@ import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import com.darkmatter.nodus.ui.theme.outerShadow
 import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_delete
+import nodus.shared.generated.resources.ic_logout
 import nodus.shared.generated.resources.ic_moon
 import nodus.shared.generated.resources.ic_profile
 import nodus.shared.generated.resources.ic_sun
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
 
@@ -137,13 +141,6 @@ private class ProfilePalette(
 private val LogOutFill = SolidColor(Color(0xFFF4F4FF).copy(alpha = 0.2f))
 
 // Радіальний градієнт кнопки з макета (темніший центр), розтягнутий по ширині
-private val DeleteFill = Brush.horizontalGradient(
-    0f to Color(0xFFC71517).copy(alpha = 0.8f),
-    0.5f to Color(0xFF951B1D).copy(alpha = 0.8f),
-    1f to Color(0xFFC71517).copy(alpha = 0.8f),
-)
-private val DeleteText = Color(0xFFF79ABF)
-
 /**
  * "Profile & Settings": картка акаунта, лічильники дерев, вихід і видалення акаунта.
  * Push Notifications, Streak Reminder і Achievements з макета поза обсягом (Icebox, бекенда нема).
@@ -204,19 +201,15 @@ fun ProfileScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete account?") },
-            text = { Text("Your account and all your trees will be deleted. This can't be undone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        viewModel.deleteAccount()
-                    },
-                ) { Text("Delete") }
+        GoalFormConfirmDialog(
+            title = "DELETE ACCOUNT?",
+            text = "Your account and all your trees will be deleted. This can't be undone.",
+            confirm = "DELETE",
+            onConfirm = {
+                confirmDelete = false
+                viewModel.deleteAccount()
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            onDismiss = { confirmDelete = false },
         )
     }
 }
@@ -409,8 +402,8 @@ private fun SettingsCard(
     ProfileCard(palette.settingsFill) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (showThemeSwitch) ThemeSwitchRow(palette)
-            SettingsButton("LOG OUT", LogOutFill, palette.logOutText, enabled = !deleting, onClick = onLogOut)
-            SettingsButton("DELETE ACCOUNT", DeleteFill, DeleteText, enabled = !deleting, onClick = onDelete)
+            SettingsButton("LOG OUT", LogOutFill, palette.logOutText, Res.drawable.ic_logout, enabled = !deleting, onClick = onLogOut)
+            SettingsButton("DELETE ACCOUNT", DangerFill, DangerText, Res.drawable.ic_delete, enabled = !deleting, onClick = onDelete)
         }
     }
 }
@@ -452,7 +445,7 @@ private fun ThemeSwitchRow(palette: ProfilePalette) {
 }
 
 @Composable
-private fun SettingsButton(text: String, fill: Brush, textColor: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun SettingsButton(text: String, fill: Brush, textColor: Color, icon: DrawableResource, enabled: Boolean, onClick: () -> Unit) {
     PillButton(
         text = text,
         fill = fill,
@@ -462,5 +455,6 @@ private fun SettingsButton(text: String, fill: Brush, textColor: Color, enabled:
         modifier = Modifier.fillMaxWidth(),
         height = 36.dp,
         fontSize = 20.sp,
+        icon = icon,
     )
 }
