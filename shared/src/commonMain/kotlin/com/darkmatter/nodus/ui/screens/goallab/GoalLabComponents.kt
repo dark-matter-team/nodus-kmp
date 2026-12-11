@@ -83,7 +83,8 @@ internal class GoalLabPalette(
                 1f to Color(0xFF340F4E),
             ),
             accentText = Color(0xFFF4EAF9),
-            archiveTitle = Brush.horizontalGradient(0f to Color(0xFF7D5BD7), 0.78f to Color(0xFFC0AEF3)),
+            // Світліше, ніж у макеті (7D5BD7 -> C0AEF3): на фіолетовій картці той градієнт мав замалий контраст
+            archiveTitle = Brush.horizontalGradient(0f to Color(0xFFC9B6FF), 0.78f to Color(0xFFF3E8FF)),
             arrowCircle = Color(0xFFAF9AE9).copy(alpha = 0.6f),
             arrow = Color(0xFF210372),
         )
@@ -196,27 +197,55 @@ internal fun PillButton(
  * [description] читає екранний диктор.
  */
 @Composable
-internal fun DeleteIconButton(enabled: Boolean, onClick: () -> Unit, description: String, size: Dp = 28.dp) {
+internal fun DeleteIconButton(enabled: Boolean, onClick: () -> Unit, description: String, size: Dp = 40.dp) =
+    RoundIconButton(Res.drawable.ic_delete, description, DangerFill, DangerText, enabled, onClick, size)
+
+/**
+ * Кругла кнопка з іконкою без підпису (видалення, редагування). Сам кружок [size], а область натискання
+ * не менша за 48 dp, як вимагають Material і HIG; [description] читає екранний диктор.
+ */
+@Composable
+internal fun RoundIconButton(
+    icon: DrawableResource,
+    description: String,
+    fill: Brush,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    size: Dp = 40.dp,
+) {
     Box(
         modifier = Modifier
-            .size(size)
-            .alpha(if (enabled) 1f else 0.5f)
-            .outerShadow(CircleShape, DropShadow)
+            .size(maxOf(size, MinTouchTarget))
             .clip(CircleShape)
-            .background(DangerFill)
             .clickable(enabled = enabled, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(Res.drawable.ic_delete), contentDescription = null, tint = DangerText, modifier = Modifier.size(size * 0.6f))
+        Box(
+            modifier = Modifier
+                .size(size)
+                .alpha(if (enabled) 1f else 0.5f)
+                .outerShadow(CircleShape, DropShadow)
+                .clip(CircleShape)
+                .background(fill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
+        }
     }
 }
+
+/** Мінімальна область натискання за Material і HIG. */
+internal val MinTouchTarget = 48.dp
 
 @Composable
 internal fun RoadmapCard(
     roadmap: RoadmapSummaryDto,
     palette: GoalLabPalette,
     busy: Boolean,
+    // Пройдений час дерева; поки його нема, прогрес рахується за вузлами
+    time: TimeProgress? = null,
     // Кнопка праворуч від рядка "Beginner | 5 Hours Per Week" (Publish для активних дерев)
     detailsAction: (@Composable (enabled: Boolean) -> Unit)? = null,
     actions: @Composable RowScope.(enabled: Boolean) -> Unit,
@@ -230,12 +259,12 @@ internal fun RoadmapCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = roadmap.progressLabel(),
+                text = roadmap.progressLabel(time),
                 style = goalLabTextStyle(palette.cardText, 14.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            ProgressLine(roadmap.progress(), Modifier.padding(top = 14.dp).fillMaxWidth())
+            ProgressLine(roadmap.progress(time), Modifier.padding(top = 14.dp).fillMaxWidth())
             Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = roadmap.detailsLabel(),

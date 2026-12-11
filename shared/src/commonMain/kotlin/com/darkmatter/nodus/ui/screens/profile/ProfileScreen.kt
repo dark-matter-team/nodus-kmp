@@ -184,7 +184,7 @@ fun ProfileScreen(
                     textColor = palette.header,
                     enabled = true,
                     onClick = viewModel::retry,
-                    height = 36.dp,
+                    height = 44.dp,
                     fontSize = 18.sp,
                 )
             }
@@ -453,7 +453,7 @@ private fun SettingsButton(text: String, fill: Brush, textColor: Color, icon: Dr
         enabled = enabled,
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        height = 36.dp,
+        height = 44.dp,
         fontSize = 20.sp,
         icon = icon,
     )

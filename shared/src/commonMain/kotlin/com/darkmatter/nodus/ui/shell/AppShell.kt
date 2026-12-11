@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -41,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.ui.screens.catalog.CatalogScreen
@@ -48,14 +52,19 @@ import com.darkmatter.nodus.ui.screens.goallab.GoalLabScreen
 import com.darkmatter.nodus.ui.screens.profile.ProfileScreen
 import com.darkmatter.nodus.ui.screens.profile.ProfileViewModel
 import com.darkmatter.nodus.ui.theme.LocalThemeState
+import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_focus
 import nodus.shared.generated.resources.ic_moon
 import nodus.shared.generated.resources.ic_sun
 import org.jetbrains.compose.resources.painterResource
 
 // Від цієї ширини вікна показуємо бічне меню (десктоп), менше: нижню панель (телефон)
 private val DesktopBreakpoint = 600.dp
+
+// Пігулка під іконкою активної вкладки в нижній панелі
+private val NavIndicatorShape = RoundedCornerShape(16.dp)
 
 // Набір кольорів оболонки для однієї теми. Значення позначені "≈" оцінені зі скриншотів: звірити з Figma
 private class ShellPalette(
@@ -153,6 +162,35 @@ fun AppShell(
     }
 }
 
+/**
+ * Вкладка Focus ще в розробці: замість службового тексту зрозумілий порожній стан, як радять гайдлайни
+ * (що це буде й що робити зараз), у фоні й кольорах решти вкладок.
+ */
+@Composable
+private fun FocusComingSoon() {
+    val dark = LocalThemeState.current.isDark
+    val title = if (dark) Color(0xFFE6DFFA) else Color(0xFF652C81)
+    val text = if (dark) Color(0xFFADA9DA) else Color(0xFF822CAD)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (dark) NebulaBackground()
+        Column(
+            modifier = Modifier.padding(32.dp).widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(Res.drawable.ic_focus), contentDescription = null, tint = title, modifier = Modifier.size(64.dp))
+            Text("Focus mode is coming soon", color = title, fontFamily = khandFontFamily(), fontSize = 26.sp, textAlign = TextAlign.Center)
+            Text(
+                text = "A timer for working on one step of your tree at a time. For now, open a tree in Goal Lab and tick off its checklist.",
+                color = text,
+                fontFamily = khandFontFamily(),
+                fontSize = 17.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
 @Composable
 private fun TabContent(
     tab: ShellTab,
@@ -166,7 +204,7 @@ private fun TabContent(
         when (tab) {
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
             ShellTab.StarMap -> CatalogScreen(onOpenRoadmap = onOpenRoadmap)
-            ShellTab.Focus -> Text("Focus (заглушка)")
+            ShellTab.Focus -> FocusComingSoon()
             ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel, showThemeSwitch = themeSwitchInProfile)
         }
     }
@@ -304,20 +342,28 @@ private fun BottomBar(
         modifier = Modifier.fillMaxWidth().background(palette.bottomBar).navigationBarsPadding(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Як навігація Material 3: іконка з підписом (самі іконки вгадувати важче), активна в пігулці
         ShellTab.entries.forEach { tab ->
-            Box(
+            val active = tab == selected
+            val color = if (active) palette.activeText else palette.inactiveText
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                    .padding(top = 10.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    painter = painterResource(tab.icon),
-                    contentDescription = tab.title,
-                    tint = if (tab == selected) palette.activeText else palette.inactiveText,
-                    modifier = Modifier.size(36.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(NavIndicatorShape)
+                        .background(if (active) Brush.horizontalGradient(listOf(palette.activeStart, palette.activeEnd)) else SolidColor(Color.Transparent))
+                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painter = painterResource(tab.icon), contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
+                }
+                Text(text = tab.title, color = color, fontFamily = khandFontFamily(), fontSize = 14.sp, maxLines = 1)
             }
         }
     }

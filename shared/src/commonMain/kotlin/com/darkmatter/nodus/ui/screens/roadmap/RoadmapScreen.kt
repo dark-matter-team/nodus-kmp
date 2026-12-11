@@ -51,11 +51,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
+import com.darkmatter.nodus.ui.screens.goallab.hoursLabel
+import com.darkmatter.nodus.ui.screens.goallab.timeProgress
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NodusColors
 import nodus.shared.generated.resources.Res
@@ -82,9 +83,11 @@ private val SidePanelWidth = 380.dp
 @Composable
 private fun belowHeaderInsets(): WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 
-/** Прогрес під назвою дерева: "3 of 10 steps done". */
-private fun RoadmapFullDto.progressText(): String =
-    "${nodes.count { it.status == NodeStatus.Completed }} of ${nodes.size} steps done"
+/** Прогрес під назвою дерева за часом, як у Goal Lab: "40% · 6 of 15 h done". */
+private fun RoadmapFullDto.progressText(): String {
+    val time = nodes.timeProgress()
+    return "${time.percent}% · ${time.hoursLabel()}"
+}
 
 /**
  * Шапка дерева окремою матовою смугою над полотном (заходить під статус-бар): кругла кнопка назад зі стрілкою,
@@ -298,7 +301,7 @@ private fun TreeWithSheet(
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(belowHeaderInsets())) {
             Box(Modifier.weight(1f)) { canvas(Modifier) }
             if (selectedNode != null) {
-                sheet(Modifier.fillMaxWidth().fillMaxHeight(0.5f).padding(12.dp)) { onSelect(null) }
+                sheet(Modifier.fillMaxWidth().fillMaxHeight(0.6f).padding(12.dp)) { onSelect(null) }
             }
         }
     }

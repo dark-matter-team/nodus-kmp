@@ -339,7 +339,7 @@ private fun PublicTreeCard(
                 cloning = cloningId == roadmap.id,
                 enabled = inSpace != InSpace.None || cloningId == null,
                 onClick = if (inSpace == InSpace.None) onClone else onOpen,
-                height = 30.dp,
+                height = 40.dp,
                 fontSize = 14.sp,
             )
             PillButton(
@@ -350,7 +350,7 @@ private fun PublicTreeCard(
                 icon = Res.drawable.ic_eye,
                 onClick = onView,
                 modifier = Modifier.fillMaxWidth(),
-                height = 30.dp,
+                height = 40.dp,
             )
         }
     }
