@@ -1,6 +1,9 @@
 package com.darkmatter.nodus.ui.screens.goallab
 
 import com.darkmatter.nodus.data.model.KnowledgeLevel
+import com.darkmatter.nodus.data.model.NodeCategory
+import com.darkmatter.nodus.data.model.NodeDto
+import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.data.model.RoadmapStatus
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
 import kotlin.test.Test
@@ -66,6 +69,46 @@ class GoalLabTest {
     fun progressLabelMatchesMockup() {
         assertEquals("67% Progress | 2/3 Nodes Completed", roadmap(completed = 2, total = 3).progressLabel())
         assertEquals("0% Progress | 0/0 Nodes Completed", roadmap(completed = 0, total = 0).progressLabel())
+    }
+
+    private fun node(minutes: Int, status: NodeStatus) = NodeDto(
+        id = "n$minutes$status",
+        title = "n",
+        description = "",
+        category = NodeCategory.Theory,
+        estimatedMinutes = minutes,
+        status = status,
+        positionX = 0.0,
+        positionY = 0.0,
+    )
+
+    @Test
+    fun progressCountsTimeNotNodes() {
+        // Один короткий вузол з чотирьох пройдено, але за часом це лише 30 хвилин із 15 годин
+        val nodes = listOf(
+            node(30, NodeStatus.Completed),
+            node(120, NodeStatus.Available),
+            node(300, NodeStatus.Locked),
+            node(450, NodeStatus.Locked),
+        )
+        val time = nodes.timeProgress()
+
+        assertEquals(TimeProgress(doneMinutes = 30, totalMinutes = 900), time)
+        assertEquals(3, time.percent)
+        assertEquals("3% Progress | 0.5 of 15 h done", roadmap(completed = 1, total = 4).progressLabel(time))
+    }
+
+    @Test
+    fun progressFallsBackToNodesWithoutTime() {
+        assertEquals(0.25f, roadmap(completed = 1, total = 4).progress(TimeProgress(0, 0)))
+        assertEquals("25% Progress | 1/4 Nodes Completed", roadmap(completed = 1, total = 4).progressLabel(null))
+    }
+
+    @Test
+    fun hoursAreRoundedToTenths() {
+        assertEquals("6", hoursText(360))
+        assertEquals("2.5", hoursText(150))
+        assertEquals("0.3", hoursText(20))
     }
 
     @Test
