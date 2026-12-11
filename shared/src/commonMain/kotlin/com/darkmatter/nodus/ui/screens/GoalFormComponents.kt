@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,13 +46,19 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.ui.onboarding.onboardingTextStyle
 import com.darkmatter.nodus.ui.screens.auth.softLightFill
 import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.iosevkaCharonFontFamily
 import com.darkmatter.nodus.ui.theme.khandFontFamily
+import com.darkmatter.nodus.ui.theme.nebulaFill
 import com.darkmatter.nodus.ui.theme.outerShadow
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.nebula_stars
+import org.jetbrains.compose.resources.imageResource
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
 import kotlin.math.roundToInt
 
@@ -269,12 +278,43 @@ internal fun HoursSlider(
     palette: GoalFormPalette,
     labelSize: TextUnit,
 ) {
+    GoalSlider(
+        value = hours,
+        range = range,
+        step = 1,
+        onChange = onChange,
+        palette = palette,
+        startLabel = "${range.first} h",
+        endLabel = "${range.last} h",
+        hint = perDayLabel(hours),
+        labelSize = labelSize,
+    )
+}
+
+/**
+ * Повзунок цілих значень з кроком [step] у стилі форми: градієнтна доріжка без рисок, біла кулька,
+ * під ним межі ([startLabel], [endLabel]) і підказка [hint] посередині.
+ */
+@Composable
+internal fun GoalSlider(
+    value: Int,
+    range: IntRange,
+    step: Int,
+    onChange: (Int) -> Unit,
+    palette: GoalFormPalette,
+    startLabel: String,
+    endLabel: String,
+    hint: String,
+    labelSize: TextUnit,
+    enabled: Boolean = true,
+) {
     Column(Modifier.fillMaxWidth()) {
         Slider(
-            value = hours.toFloat(),
-            onValueChange = { onChange(it.roundToInt()) },
+            value = value.toFloat(),
+            onValueChange = { onChange(((it / step).roundToInt() * step).coerceIn(range.first, range.last)) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = range.last - range.first - 1,
+            steps = (range.last - range.first) / step - 1,
+            enabled = enabled,
             thumb = { SliderThumb(palette) },
             track = { state ->
                 val span = state.valueRange.endInclusive - state.valueRange.start
@@ -283,22 +323,26 @@ internal fun HoursSlider(
             modifier = Modifier.fillMaxWidth().height(36.dp),
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("${range.first} h", style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
+            BasicText(startLabel, style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
             BasicText(
-                text = perDayLabel(hours),
+                text = hint,
                 style = khandTextStyle(palette.description, labelSize).copy(shadow = null),
                 modifier = Modifier.weight(1f),
             )
-            BasicText("${range.last} h", style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
+            BasicText(endLabel, style = khandTextStyle(palette.placeholder, labelSize).copy(shadow = null))
         }
     }
 }
 
 /** Бейдж зі значенням повзунка праворуч від заголовка "Time Commitment". */
 @Composable
-internal fun HoursBadge(hours: Int, palette: GoalFormPalette, fontSize: TextUnit) {
+internal fun HoursBadge(hours: Int, palette: GoalFormPalette, fontSize: TextUnit) = ValueBadge(hoursPerWeekText(hours), palette, fontSize)
+
+/** Градієнтна пігулка зі значенням (години на тиждень, час вузла). */
+@Composable
+internal fun ValueBadge(text: String, palette: GoalFormPalette, fontSize: TextUnit) {
     BasicText(
-        text = hoursPerWeekText(hours),
+        text = text,
         style = khandTextStyle(palette.actionText, fontSize).copy(shadow = null),
         maxLines = 1,
         modifier = Modifier
@@ -306,6 +350,100 @@ internal fun HoursBadge(hours: Int, palette: GoalFormPalette, fontSize: TextUnit
             .background(palette.trackActive, TagShape)
             .padding(horizontal = 14.dp, vertical = 2.dp),
     )
+}
+
+/** Чипи одного вибору (категорія вузла): прозорі з рамкою, вибраний з градієнтною заливкою. */
+@Composable
+internal fun <T> OptionChips(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    palette: GoalFormPalette,
+    fontSize: TextUnit,
+    enabled: Boolean = true,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            ChipBox(
+                text = label(option),
+                textColor = if (isSelected) palette.actionText else palette.fieldText,
+                fill = if (isSelected) palette.trackActive else SolidColor(Color.Transparent),
+                border = if (isSelected) 1.5.dp else 0.5.dp,
+                borderColor = if (isSelected) Color.White else palette.placeholder,
+                fontSize = fontSize,
+                enabled = enabled,
+                onClick = { onSelect(option) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** Підпис над полем форми, як заголовки карток. */
+@Composable
+internal fun GoalFormLabeled(
+    label: String,
+    palette: GoalFormPalette,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(label, style = goalFormTextStyle(palette.cardTitle, 16.sp), modifier = Modifier.weight(1f))
+            trailing?.invoke()
+        }
+        content()
+    }
+}
+
+private val DialogShape = RoundedCornerShape(15.dp)
+private val DialogBorder = Color(0xFFF8F8F8)
+
+// Світла тема: бузковий градієнт фону застосунку (у діалогу немає екрана позаду, з яким змішувати скло)
+private val LightDialogFill = Brush.verticalGradient(listOf(Color(0xFFEBC6F2), Color(0xFFD39DE0)))
+
+/**
+ * Діалог у стилі форми: картка на "туманності" (у світлій темі на бузковому градієнті), вміст гортається.
+ * [dismissible] false, поки йде запит: тап поза діалогом його не закриває.
+ */
+@Composable
+internal fun GoalFormDialog(
+    palette: GoalFormPalette,
+    onDismiss: () -> Unit,
+    dismissible: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val fill = if (palette.dark) {
+        Modifier.nebulaFill(imageResource(Res.drawable.nebula_stars), DialogShape)
+    } else {
+        Modifier.background(LightDialogFill)
+    }
+    Dialog(
+        onDismissRequest = { if (dismissible) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .clip(DialogShape)
+                .then(fill)
+                .border(0.5.dp, DialogBorder, DialogShape)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
+    }
+}
+
+/** Заголовок діалогу форми по центру. */
+@Composable
+internal fun GoalFormDialogTitle(text: String, palette: GoalFormPalette) {
+    BasicText(text, style = goalFormTextStyle(palette.title, 26.sp, align = TextAlign.Center), modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
