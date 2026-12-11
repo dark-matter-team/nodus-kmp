@@ -43,6 +43,17 @@ class NodeEditingTest {
     }
 
     @Test
+    fun newChildStaysNextToItsParentWhenTheColumnIsBusyFarAway() {
+        // Батько вгорі, а стовпчик праворуч зайнятий лише внизу: дитина стає навпроти батька, а не під усіма
+        val nodes = listOf(
+            node("top", null, 0.0, 0.0),
+            node("x1", null, 280.0, 480.0),
+            node("x2", null, 280.0, 640.0),
+        )
+        assertEquals(280.0 to 0.0, nodes.newNodePosition("top"))
+    }
+
+    @Test
     fun newChildInAnEmptyColumnStandsOppositeTheParent() {
         assertEquals(840.0 to 0.0, tree.newNodePosition("d"))
     }

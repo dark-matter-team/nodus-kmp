@@ -116,8 +116,9 @@ internal fun List<NodeDto>.parentOptions(editingNodeId: String?): List<NodeDto> 
 }
 
 /**
- * Місце для нового вузла в сітці бекенда: на рівень правіше від батька, у першому вільному рядку
- * під іншими вузлами цього стовпчика (або навпроти батька, якщо стовпчик порожній).
+ * Місце для нового вузла в сітці бекенда: на рівень правіше від батька, у вільному рядку, найближчому
+ * до батька (навпроти нього, якщо там вільно), тож ребро коротке й не перетинає інші гілки.
+ * Вільний рядок відстоїть від вузлів стовпчика щонайменше на крок сітки; при рівній відстані нижчий.
  * Без батька: у найлівішому стовпчику під рештою вузлів.
  */
 internal fun List<NodeDto>.newNodePosition(parentId: String?): Pair<Double, Double> {
@@ -127,13 +128,21 @@ internal fun List<NodeDto>.newNodePosition(parentId: String?): Pair<Double, Doub
         isEmpty() -> 0.0
         else -> minOf { it.positionX }
     }
-    val column = filter { abs(it.positionX - x) < 1.0 }
+    val column = filter { abs(it.positionX - x) < 1.0 }.map { it.positionY }
     val y = when {
-        column.isNotEmpty() -> column.maxOf { it.positionY } + ROW_SPACING_Y
-        parent != null -> parent.positionY
+        parent != null -> nearestFreeRow(column, parent.positionY)
+        column.isNotEmpty() -> column.max() + ROW_SPACING_Y
         else -> 0.0
     }
     return x to y
+}
+
+/** Рядок, найближчий до [target], що не налізає на вузли стовпчика ([column], їхні y). */
+private fun nearestFreeRow(column: List<Double>, target: Double): Double {
+    val candidates = listOf(target) + column.flatMap { listOf(it - ROW_SPACING_Y, it + ROW_SPACING_Y) }
+    return candidates
+        .filter { y -> column.none { abs(it - y) < ROW_SPACING_Y - 1.0 } }
+        .minWith(compareBy<Double>({ abs(it - target) }, { -it }))
 }
 
 /** Нова позиція вузла чи нащадка після зміни батька. */
