@@ -122,7 +122,7 @@ internal fun TreeCanvas(
                 if (bounds == null || viewport.isEmpty()) {
                     CanvasTransform(1f, Offset.Zero)
                 } else {
-                    CanvasTransform.fit(bounds, viewport, FIT_MIN_SCALE, FIT_MAX_SCALE)
+                    CanvasTransform.fit(bounds, viewport, FIT_MIN_SCALE, FIT_MAX_SCALE, rootX = geometry.rootX())
                 },
             )
         }
@@ -177,7 +177,9 @@ internal fun TreeCanvas(
                 scale(transform.scale, transform.scale, pivot = Offset.Zero)
             }) {
                 geometry.edges.forEach { (parent, child) ->
-                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius, ink)
+                    // Ребро виходить з-під підпису батька, а не перетинає його
+                    val labelBottom = starRadius + labelGap + (labels[parent.id]?.size?.height ?: 0) + labelGap
+                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius, labelBottom, ink)
                 }
                 nodes.forEach { node ->
                     val center = geometry.positionOf(node)
@@ -210,19 +212,30 @@ private fun starStyle(status: NodeStatus, active: Boolean): StarStyle = when {
     else -> StarStyle(NodusColors.StarAvailableBorder, NodusColors.StarAvailableFill)
 }
 
-/** Пунктир від краю зірки батька до краю зірки дитини. */
-private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, ink: TreeInk) {
+/**
+ * Пунктир від батька до дитини. Дитина нижче (звичайне дерево згори вниз): плавна S-крива від низу
+ * підпису батька ([labelBottom] від його центру) до верху зірки дитини. Інакше (вузол перетягнули вище
+ * чи вбік) пряма від краю до краю зірок.
+ */
+private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, labelBottom: Float, ink: TreeInk) {
+    val color = if (childStatus == NodeStatus.Locked) ink.edgeLocked else ink.edge
+    val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
+    val start = Offset(from.x, from.y + labelBottom)
+    val end = Offset(to.x, to.y - starRadius * 1.15f)
+    if (end.y - start.y >= starRadius) {
+        val midY = (start.y + end.y) / 2f
+        val curve = Path().apply {
+            moveTo(start.x, start.y)
+            cubicTo(start.x, midY, end.x, midY, end.x, end.y)
+        }
+        drawPath(curve, color, style = stroke)
+        return
+    }
     val direction = to - from
     val length = direction.getDistance()
     if (length <= starRadius * 2.2f) return
     val step = direction / length * (starRadius * 1.1f)
-    drawLine(
-        color = if (childStatus == NodeStatus.Locked) ink.edgeLocked else ink.edge,
-        start = from + step,
-        end = to - step,
-        strokeWidth = 1.5.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-    )
+    drawLine(color, start = from + step, end = to - step, strokeWidth = stroke.width, pathEffect = stroke.pathEffect)
 }
 
 /**

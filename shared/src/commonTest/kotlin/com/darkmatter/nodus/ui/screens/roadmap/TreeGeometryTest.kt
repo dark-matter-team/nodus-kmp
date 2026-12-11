@@ -34,10 +34,12 @@ class TreeGeometryTest {
     )
 
     @Test
-    fun positionsAreScaledFromDpToPixels() {
+    fun treeGrowsTopDownAndIsScaledFromDpToPixels() {
         val geometry = TreeGeometry(tree, unit = 2f)
 
-        assertEquals(Offset(560f, 320f), geometry.positionOf(tree[2]))
+        // b: рівень 1 (280) стає висотою 170 dp, рядок 160 стає шириною 220 dp
+        assertEquals(Offset(440f, 340f), geometry.positionOf(tree[2]))
+        assertEquals(Offset(220f, 0f), geometry.positionOf(tree[0]))
     }
 
     @Test
@@ -51,7 +53,7 @@ class TreeGeometryTest {
     fun boundsCoverAllNodesWithMargin() {
         val bounds = TreeGeometry(tree, unit = 1f).bounds(margin = 10f)
 
-        assertEquals(Rect(-10f, -10f, 570f, 170f), bounds)
+        assertEquals(Rect(-10f, -10f, 230f, 350f), bounds)
         assertNull(TreeGeometry(emptyList(), unit = 1f).bounds(margin = 10f))
     }
 
@@ -59,8 +61,8 @@ class TreeGeometryTest {
     fun tapHitsStarOrItsLabel() {
         val geometry = TreeGeometry(tree, unit = 1f)
 
-        assertEquals("a", geometry.nodeAt(Offset(290f, 30f), halfWidth = 50f, above = 20f, below = 60f)?.id)
-        assertNull(geometry.nodeAt(Offset(140f, 40f), halfWidth = 50f, above = 20f, below = 60f))
+        assertEquals("a", geometry.nodeAt(Offset(10f, 200f), halfWidth = 50f, above = 20f, below = 60f)?.id)
+        assertNull(geometry.nodeAt(Offset(110f, 100f), halfWidth = 50f, above = 20f, below = 60f))
     }
 
     @Test
@@ -73,6 +75,18 @@ class TreeGeometryTest {
 
         val big = CanvasTransform.fit(bounds, Size(5000f, 5000f), minScale = 0.3f, maxScale = 1.2f)
         assertEquals(1.2f, big.scale)
+    }
+
+    @Test
+    fun wideTreeOnNarrowScreenOpensWithTheRootInTheMiddle() {
+        val bounds = Rect(0f, 0f, 1200f, 400f)
+
+        val phone = CanvasTransform.fit(bounds, Size(400f, 800f), minScale = 0.7f, maxScale = 1.2f, rootX = 600f)
+
+        // Корінь по центру екрана, а коли він біля краю дерева, екран не виходить за це дерево
+        assertEquals(200f, 600f * phone.scale + phone.offset.x)
+        val nearEdge = CanvasTransform.fit(bounds, Size(400f, 800f), minScale = 0.7f, maxScale = 1.2f, rootX = 50f)
+        assertEquals(0f, bounds.left * nearEdge.scale + nearEdge.offset.x)
     }
 
     @Test

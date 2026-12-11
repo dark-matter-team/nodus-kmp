@@ -7,19 +7,32 @@ import com.darkmatter.nodus.data.model.NodeDto
 import kotlin.math.min
 
 /**
- * Геометрія полотна без Compose: координати вузлів бекенд уже розставив (рівень × 280,
- * рядок × 160, у dp), тут лише рамка дерева, вміщення у вікно, зум і влучання тапом.
- * Усі значення в пікселях; [unit] переводить координати бекенда (dp) у пікселі.
+ * Бекенд кладе рівні дерева вздовж X (рівень × 280) і братів вздовж Y (рядок × 160), тобто зліва направо.
+ * На екрані дерево росте згори вниз: рядок бекенда стає горизонталлю, рівень вертикаллю. Брати стоять
+ * на 220 dp, ширше за підпис (200 dp), а рівні на 170 dp: між ними лише зірка й підпис під нею.
+ * Позиції на бекенді не змінюються, тож додавання й переміщення вузлів рахують у його сітці.
+ */
+private const val SIBLING_SCALE = 220f / 160f
+private const val LEVEL_SCALE = 170f / 280f
+
+/**
+ * Геометрія полотна без Compose: координати вузлів розставив бекенд, тут лише поворот згори вниз,
+ * рамка дерева, вміщення у вікно, зум і влучання тапом.
+ * Усі значення в пікселях; [unit] переводить dp у пікселі.
  */
 internal class TreeGeometry(private val nodes: List<NodeDto>, private val unit: Float) {
 
-    fun positionOf(node: NodeDto): Offset = Offset(node.positionX.toFloat() * unit, node.positionY.toFloat() * unit)
+    fun positionOf(node: NodeDto): Offset =
+        Offset(node.positionY.toFloat() * SIBLING_SCALE * unit, node.positionX.toFloat() * LEVEL_SCALE * unit)
 
     /** Пари батько → дитина; вузол без батька або з батьком поза деревом ребра не має. */
     val edges: List<Pair<NodeDto, NodeDto>> = nodes.mapNotNull { child ->
         val parent = child.parentNodeId?.let { id -> nodes.firstOrNull { it.id == id } }
         parent?.let { it to child }
     }
+
+    /** Горизонталь кореня (вузла без батька), щоб широке дерево відкривалося з кореня по центру. */
+    fun rootX(): Float? = nodes.firstOrNull { it.parentNodeId == null }?.let { positionOf(it).x }
 
     /** Рамка навколо центрів вузлів, розширена на [margin] з кожного боку (під зірку й підпис). */
     fun bounds(margin: Float): Rect? {
@@ -71,20 +84,27 @@ internal data class CanvasTransform(val scale: Float, val offset: Offset) {
     companion object {
         /**
          * Початковий вигляд: дерево цілком у вікні й по центру, але не дрібніше за [minScale]
-         * і не більше за [maxScale]. Якщо на [minScale] дерево не вміщується (широке дерево
-         * на телефоні), воно прилягає до лівого чи верхнього краю: видно корінь, решту докручують.
+         * і не більше за [maxScale]. Якщо на [minScale] дерево не вміщується (велике дерево
+         * на телефоні), воно прилягає до верхнього краю, де корінь, а по горизонталі стає
+         * по центру кореня ([rootX], координата полотна), не виходячи за краї дерева; решту докручують.
          */
-        fun fit(bounds: Rect, viewport: Size, minScale: Float, maxScale: Float): CanvasTransform {
+        fun fit(bounds: Rect, viewport: Size, minScale: Float, maxScale: Float, rootX: Float? = null): CanvasTransform {
             val scale = min(viewport.width / bounds.width, viewport.height / bounds.height)
                 .coerceIn(minScale, maxScale)
-            fun axisOffset(start: Float, length: Float, viewportLength: Float): Float =
-                if (length * scale <= viewportLength) (viewportLength - length * scale) / 2f - start * scale
-                else -start * scale
-            val offset = Offset(
-                x = axisOffset(bounds.left, bounds.width, viewport.width),
-                y = axisOffset(bounds.top, bounds.height, viewport.height),
-            )
-            return CanvasTransform(scale, offset)
+            fun centered(start: Float, length: Float, viewportLength: Float): Float =
+                (viewportLength - length * scale) / 2f - start * scale
+            val x = when {
+                bounds.width * scale <= viewport.width -> centered(bounds.left, bounds.width, viewport.width)
+                rootX == null -> -bounds.left * scale
+                else -> (viewport.width / 2f - rootX * scale)
+                    .coerceIn(viewport.width - bounds.right * scale, -bounds.left * scale)
+            }
+            val y = if (bounds.height * scale <= viewport.height) {
+                centered(bounds.top, bounds.height, viewport.height)
+            } else {
+                -bounds.top * scale
+            }
+            return CanvasTransform(scale, Offset(x, y))
         }
     }
 }
