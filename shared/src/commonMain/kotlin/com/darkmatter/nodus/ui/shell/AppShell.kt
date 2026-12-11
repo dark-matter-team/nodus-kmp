@@ -142,6 +142,8 @@ fun AppShell(
                         onOpenRoadmap = onOpenRoadmap,
                         onNewGoal = onNewGoal,
                         profileViewModel = profileViewModel,
+                        // На телефоні бічного меню з перемикачем теми нема: перемикач у профілі
+                        themeSwitchInProfile = true,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     BottomBar(selected = selectedTab, onSelect = { selectedTab = it }, palette = palette)
@@ -158,13 +160,14 @@ private fun TabContent(
     onNewGoal: (() -> Unit)?,
     profileViewModel: ProfileViewModel,
     modifier: Modifier = Modifier,
+    themeSwitchInProfile: Boolean = false,
 ) {
     Box(modifier = modifier) {
         when (tab) {
             ShellTab.GoalLab -> GoalLabScreen(onOpenRoadmap = onOpenRoadmap, onNewGoal = onNewGoal)
             ShellTab.StarMap -> CatalogScreen(onOpenRoadmap = onOpenRoadmap)
             ShellTab.Focus -> Text("Focus (заглушка)")
-            ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel)
+            ShellTab.Profile -> ProfileScreen(viewModel = profileViewModel, showThemeSwitch = themeSwitchInProfile)
         }
     }
 }

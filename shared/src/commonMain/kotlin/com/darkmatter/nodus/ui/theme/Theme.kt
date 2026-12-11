@@ -1,9 +1,11 @@
 package com.darkmatter.nodus.ui.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 // Темна тема основна; світла з'явиться пізніше
@@ -26,13 +28,17 @@ private val NodusLightColorScheme = lightColorScheme(
     surface = Color(0xFFD39DE0),
     onSurface = Color(0xFF3A1D55),
 )
+/**
+ * Ефект "розтягування" при прокрутці на Android вимкнено: він малює вміст списку в окремому
+ * прозорому шарі, і скляні картки (заливка soft-light) змішуються з порожнечею замість фону
+ * та біліють. Без нього прокрутка просто впирається в край, як на десктопі.
+ */
 @Composable
 fun NodusTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) NodusDarkColorScheme else NodusLightColorScheme,
-        content = content,
-    )
+    MaterialTheme(colorScheme = if (darkTheme) NodusDarkColorScheme else NodusLightColorScheme) {
+        CompositionLocalProvider(LocalOverscrollFactory provides null, content = content)
+    }
 }

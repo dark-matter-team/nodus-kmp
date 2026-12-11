@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +24,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -58,7 +62,9 @@ import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import com.darkmatter.nodus.ui.theme.outerShadow
 import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_moon
 import nodus.shared.generated.resources.ic_profile
+import nodus.shared.generated.resources.ic_sun
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
 
@@ -141,11 +147,13 @@ private val DeleteText = Color(0xFFF79ABF)
 /**
  * "Profile & Settings": картка акаунта, лічильники дерев, вихід і видалення акаунта.
  * Push Notifications, Streak Reminder і Achievements з макета поза обсягом (Icebox, бекенда нема).
+ * [showThemeSwitch]: перемикач теми в налаштуваннях (на телефоні, де нема бічного меню з ним).
  */
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     modifier: Modifier = Modifier,
+    showThemeSwitch: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsState()
     val palette = if (LocalThemeState.current.isDark) ProfilePalette.Dark else ProfilePalette.Light
@@ -187,6 +195,7 @@ fun ProfileScreen(
                 state = s,
                 palette = palette,
                 wide = wide,
+                showThemeSwitch = showThemeSwitch,
                 onLogOut = viewModel::logout,
                 onDelete = { confirmDelete = true },
             )
@@ -217,6 +226,7 @@ private fun ProfileContent(
     state: ProfileUiState.Content,
     palette: ProfilePalette,
     wide: Boolean,
+    showThemeSwitch: Boolean,
     onLogOut: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -241,7 +251,7 @@ private fun ProfileContent(
         }
         val settings: @Composable (Modifier) -> Unit = { m ->
             Section("App & Account Settings", palette, m) {
-                SettingsCard(palette, deleting = state.deleting, onLogOut = onLogOut, onDelete = onDelete)
+                SettingsCard(palette, showThemeSwitch, deleting = state.deleting, onLogOut = onLogOut, onDelete = onDelete)
             }
         }
         if (wide) {
@@ -389,12 +399,55 @@ private fun StatTile(value: Int?, label: String, fill: Color, textColor: Color, 
 }
 
 @Composable
-private fun SettingsCard(palette: ProfilePalette, deleting: Boolean, onLogOut: () -> Unit, onDelete: () -> Unit) {
+private fun SettingsCard(
+    palette: ProfilePalette,
+    showThemeSwitch: Boolean,
+    deleting: Boolean,
+    onLogOut: () -> Unit,
+    onDelete: () -> Unit,
+) {
     ProfileCard(palette.settingsFill) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (showThemeSwitch) ThemeSwitchRow(palette)
             SettingsButton("LOG OUT", LogOutFill, palette.logOutText, enabled = !deleting, onClick = onLogOut)
             SettingsButton("DELETE ACCOUNT", DeleteFill, DeleteText, enabled = !deleting, onClick = onDelete)
         }
+    }
+}
+
+/** Рядок "Dark mode" з перемикачем: тапнути можна по всьому рядку, як у системних налаштуваннях. */
+@Composable
+private fun ThemeSwitchRow(palette: ProfilePalette) {
+    val theme = LocalThemeState.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .toggleable(value = theme.isDark, role = Role.Switch, onValueChange = { theme.toggle() })
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            painter = painterResource(if (theme.isDark) Res.drawable.ic_moon else Res.drawable.ic_sun),
+            contentDescription = null,
+            tint = palette.logOutText,
+            modifier = Modifier.size(26.dp),
+        )
+        Text("Dark mode", style = goalLabTextStyle(palette.logOutText, 20.sp), modifier = Modifier.weight(1f))
+        // onCheckedChange = null: перемикач лише показує стан, тап обробляє весь рядок
+        Switch(
+            checked = theme.isDark,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFFF4EAF9),
+                checkedTrackColor = Color(0xFF8651AC),
+                checkedBorderColor = Color(0xFFF4EAF9).copy(alpha = 0.6f),
+                uncheckedThumbColor = Color(0xFF652C81),
+                uncheckedTrackColor = Color(0xFFFCE6FF),
+                uncheckedBorderColor = Color(0xFF652C81),
+            ),
+        )
     }
 }
 

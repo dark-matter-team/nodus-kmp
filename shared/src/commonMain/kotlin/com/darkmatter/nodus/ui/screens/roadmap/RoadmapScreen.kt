@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,12 +29,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.darkmatter.nodus.ui.theme.NebulaBackground
+import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NodusColors
+
+/** Кнопка Back і назва дерева над світлим полотном. */
+private val LightHeader = Color(0xFF652C81)
 
 // Від цієї ширини картка вузла стоїть праворуч від полотна, як панель у десктопному макеті
 private val WideLayout = 840.dp
@@ -65,8 +70,10 @@ fun RoadmapScreen(
         }
     }
 
+    val dark = LocalThemeState.current.isDark
+    val headerColor = if (dark) NodusColors.TreeLabel else LightHeader
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        NebulaBackground()
+        Spacer(Modifier.fillMaxSize().treeBackdrop(dark))
         when (val s = state) {
             is RoadmapUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             is RoadmapUiState.Error -> Column(
@@ -78,7 +85,7 @@ fun RoadmapScreen(
                 Button(onClick = viewModel::retry) { Text("Retry") }
             }
             is RoadmapUiState.Content -> if (s.roadmap.nodes.isEmpty()) {
-                Text("This tree has no nodes yet", color = NodusColors.TreeLabel, modifier = Modifier.align(Alignment.Center))
+                Text("This tree has no nodes yet", color = headerColor, modifier = Modifier.align(Alignment.Center))
             } else {
                 TreeWithSheet(
                     state = s,
@@ -87,6 +94,7 @@ fun RoadmapScreen(
                     selectedNodeId = selectedNodeId,
                     onSelect = { selectedNodeId = it },
                     wide = maxWidth >= WideLayout,
+                    dark = dark,
                 )
             }
         }
@@ -95,11 +103,11 @@ fun RoadmapScreen(
             modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text("Back", color = NodusColors.TreeLabel) }
+            TextButton(onClick = onBack) { Text("Back", color = headerColor) }
             Text(
                 text = (state as? RoadmapUiState.Content)?.roadmap?.title.orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
-                color = NodusColors.TreeLabel,
+                color = headerColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -116,6 +124,7 @@ private fun TreeWithSheet(
     selectedNodeId: String?,
     onSelect: (String?) -> Unit,
     wide: Boolean,
+    dark: Boolean,
 ) {
     val roadmap = state.roadmap
     val selectedNode = roadmap.nodes.firstOrNull { it.id == selectedNodeId }
@@ -136,6 +145,7 @@ private fun TreeWithSheet(
             fitKey = roadmap.id,
             selectedNodeId = selectedNode?.id,
             onNodeClick = { node -> onSelect(node?.id) },
+            dark = dark,
             modifier = canvasModifier,
         )
     }

@@ -269,25 +269,32 @@ private fun ArrowDown(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Кнопка "+ GOAL" у шапці; на широкому екрані більша й з повним "NEW GOAL", як на десктопному макеті. */
+/** Кнопка "+ NEW GOAL" у шапці; на широкому екрані більша, як на десктопному макеті. */
 @Composable
 internal fun NewGoalButton(large: Boolean, palette: GoalLabPalette, onClick: () -> Unit) {
-    val circle = if (large) 44.dp else 14.dp
+    val circle = if (large) 44.dp else 28.dp
     PillButton(
-        text = if (large) "NEW GOAL" else "GOAL",
+        text = "NEW GOAL",
         fill = palette.accentFill,
         textColor = palette.accentText,
         enabled = true,
         onClick = onClick,
-        height = if (large) 64.dp else 28.dp,
-        fontSize = if (large) 24.sp else 16.sp,
+        height = if (large) 64.dp else 42.dp,
+        fontSize = if (large) 24.sp else 18.sp,
         leading = {
-            Box(
-                modifier = Modifier.size(circle).background(palette.accentText.copy(alpha = 0.15f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("+", style = goalLabTextStyle(palette.accentText, if (large) 32.sp else 16.sp))
+            Box(Modifier.size(circle).background(palette.accentText.copy(alpha = 0.18f), CircleShape)) {
+                PlusSign(palette.accentText, Modifier.matchParentSize().padding(circle * 0.27f))
             }
         },
     )
+}
+
+/** Плюс двома лініями: символ "+" зі шрифту зсунутий базовою лінією й не стає точно в центр кола. */
+@Composable
+private fun PlusSign(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.16f
+        drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), stroke, StrokeCap.Round)
+        drawLine(color, Offset(center.x, 0f), Offset(center.x, size.height), stroke, StrokeCap.Round)
+    }
 }

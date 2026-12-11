@@ -50,6 +50,17 @@ private val LabelWidth = 200.dp
 private val LabelGap = 6.dp
 private val LabelHeight = 40.dp
 
+/** Кольори підписів і ребер: світлі для туманності, темно-фіолетові для світлої панелі. */
+private class TreeInk(val label: Color, val labelLocked: Color, val edge: Color, val edgeLocked: Color)
+
+private val DarkInk = TreeInk(NodusColors.TreeLabel, NodusColors.TreeLabelLocked, NodusColors.TreeEdge, NodusColors.TreeEdgeLocked)
+private val LightInk = TreeInk(
+    label = Color(0xFF652C81),
+    labelLocked = Color(0xFF9C6FB4),
+    edge = Color(0xFF8E58C8).copy(alpha = 0.8f),
+    edgeLocked = Color(0xFFA884C4).copy(alpha = 0.6f),
+)
+
 private const val MIN_SCALE = 0.3f
 private const val MAX_SCALE = 2.5f
 
@@ -64,6 +75,7 @@ private const val WHEEL_ZOOM_STEP = 1.1f
  * й коліщатко). [fitKey] змінюється лише з іншим деревом: тоді полотно знову вміщує його у вікно,
  * а оновлення вузлів того самого дерева (чеклист, завершення) зсув і зум не скидають.
  * [onNodeClick] отримує вузол під тапом або null, якщо тапнули в порожнє місце.
+ * [dark]: полотно лежить на темному фоні (treeBackdrop темної теми чи туманність екрана).
  */
 @Composable
 internal fun TreeCanvas(
@@ -71,8 +83,10 @@ internal fun TreeCanvas(
     fitKey: Any,
     selectedNodeId: String?,
     onNodeClick: (NodeDto?) -> Unit,
+    dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val ink = if (dark) DarkInk else LightInk
     val density = LocalDensity.current
     val geometry = remember(nodes, density) { TreeGeometry(nodes, unit = density.density) }
     val currentOnNodeClick by rememberUpdatedState(onNodeClick)
@@ -84,9 +98,9 @@ internal fun TreeCanvas(
 
     val textMeasurer = rememberTextMeasurer()
     val fontFamily = khandFontFamily()
-    val labels = remember(nodes, textMeasurer, fontFamily) {
+    val labels = remember(nodes, textMeasurer, fontFamily, ink) {
         nodes.associate { node ->
-            val color = if (node.status == NodeStatus.Locked) NodusColors.TreeLabelLocked else NodusColors.TreeLabel
+            val color = if (node.status == NodeStatus.Locked) ink.labelLocked else ink.label
             node.id to textMeasurer.measure(
                 text = node.title,
                 style = TextStyle(fontFamily = fontFamily, fontSize = 14.sp, color = color, textAlign = TextAlign.Center),
@@ -163,7 +177,7 @@ internal fun TreeCanvas(
                 scale(transform.scale, transform.scale, pivot = Offset.Zero)
             }) {
                 geometry.edges.forEach { (parent, child) ->
-                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius)
+                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius, ink)
                 }
                 nodes.forEach { node ->
                     val center = geometry.positionOf(node)
@@ -197,13 +211,13 @@ private fun starStyle(status: NodeStatus, active: Boolean): StarStyle = when {
 }
 
 /** Пунктир від краю зірки батька до краю зірки дитини. */
-private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float) {
+private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, ink: TreeInk) {
     val direction = to - from
     val length = direction.getDistance()
     if (length <= starRadius * 2.2f) return
     val step = direction / length * (starRadius * 1.1f)
     drawLine(
-        color = if (childStatus == NodeStatus.Locked) NodusColors.TreeEdgeLocked else NodusColors.TreeEdge,
+        color = if (childStatus == NodeStatus.Locked) ink.edgeLocked else ink.edge,
         start = from + step,
         end = to - step,
         strokeWidth = 1.5.dp.toPx(),

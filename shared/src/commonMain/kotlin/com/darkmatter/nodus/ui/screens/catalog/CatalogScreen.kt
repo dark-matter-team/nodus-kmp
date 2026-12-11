@@ -55,14 +55,12 @@ import com.darkmatter.nodus.ui.screens.goallab.PillButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 import com.darkmatter.nodus.ui.screens.goallab.hoursPerWeekLabel
 import com.darkmatter.nodus.ui.screens.roadmap.TreeCanvas
+import com.darkmatter.nodus.ui.screens.roadmap.treeBackdrop
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.khandFontFamily
-import com.darkmatter.nodus.ui.theme.nebulaFill
 import nodus.shared.generated.resources.Res
 import nodus.shared.generated.resources.ic_search
-import nodus.shared.generated.resources.nebula_stars
-import org.jetbrains.compose.resources.imageResource
 import org.jetbrains.compose.resources.painterResource
 
 // Від цієї ширини стрічка і перегляд стоять поруч, як у "Desktop Public Roadmaps L"
@@ -86,7 +84,8 @@ private val DescriptionLight = Color(0xFFBE64EA)
  * "Community & Roadmaps": пошук, стрічка публічних дерев і перегляд дерева на полотні лише для читання.
  * Leaderboard, рейтинг і XP з макета в Icebox, тож їх нема. На телефоні перегляд відкривається
  * замість стрічки, на широкому екрані стоїть праворуч від неї.
- * "Clone to my Space" копіює дерево в акаунт і відкриває копію через [onOpenRoadmap].
+ * "Clone to my Space" копіює дерево в акаунт і відкриває копію через [onOpenRoadmap]; власне дерево
+ * користувача не клонується, а відкривається кнопкою "Open in my Space".
  */
 @Composable
 fun CatalogScreen(
@@ -101,6 +100,7 @@ fun CatalogScreen(
     val isDark = LocalThemeState.current.isDark
     val palette = if (isDark) GoalLabPalette.Dark else GoalLabPalette.Light
     val snackbarHostState = remember { SnackbarHostState() }
+    val ownIds = (state as? CatalogUiState.Content)?.ownIds.orEmpty()
 
     // Копія вже в акаунті: одразу відкриваємо її на полотні, у Goal Lab вона теж з'явиться
     LaunchedEffect(clone.clonedRoadmapId) {
@@ -133,8 +133,10 @@ fun CatalogScreen(
                     state = preview,
                     palette = palette,
                     isDark = isDark,
+                    ownIds = ownIds,
                     cloningId = clone.cloningId,
                     onClone = viewModel::cloneRoadmap,
+                    onOpen = onOpenRoadmap,
                     onRetry = viewModel::retryPreview,
                     onClose = viewModel::closePreview,
                     modifier = m,
@@ -149,6 +151,7 @@ fun CatalogScreen(
                     cloningId = clone.cloningId,
                     onView = viewModel::openPreview,
                     onClone = viewModel::cloneRoadmap,
+                    onOpen = onOpenRoadmap,
                     onRetry = viewModel::retry,
                     framed = wide,
                     modifier = m,
@@ -235,6 +238,7 @@ private fun Feed(
     cloningId: String?,
     onView: (String) -> Unit,
     onClone: (String) -> Unit,
+    onOpen: (String) -> Unit,
     onRetry: () -> Unit,
     framed: Boolean,
     modifier: Modifier = Modifier,
@@ -269,9 +273,11 @@ private fun Feed(
                                     roadmap = roadmap,
                                     palette = palette,
                                     selected = roadmap.id == selectedId,
+                                    own = roadmap.id in state.ownIds,
                                     cloningId = cloningId,
                                     onView = { onView(roadmap.id) },
                                     onClone = { onClone(roadmap.id) },
+                                    onOpen = { onOpen(roadmap.id) },
                                 )
                             }
                         }
@@ -290,9 +296,11 @@ private fun PublicTreeCard(
     roadmap: PublicRoadmapSummaryDto,
     palette: GoalLabPalette,
     selected: Boolean,
+    own: Boolean,
     cloningId: String?,
     onView: () -> Unit,
     onClone: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -320,11 +328,11 @@ private fun PublicTreeCard(
                 }
             }
             CloneButton(
-                text = "Clone to my Space",
+                text = if (own) "Open in my Space" else "Clone to my Space",
                 palette = palette,
                 cloning = cloningId == roadmap.id,
-                enabled = cloningId == null,
-                onClick = onClone,
+                enabled = own || cloningId == null,
+                onClick = if (own) onOpen else onClone,
                 height = 30.dp,
                 fontSize = 14.sp,
             )
@@ -347,8 +355,10 @@ private fun PreviewPanel(
     state: PreviewUiState,
     palette: GoalLabPalette,
     isDark: Boolean,
+    ownIds: Set<String>,
     cloningId: String?,
     onClone: (String) -> Unit,
+    onOpen: (String) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -372,8 +382,10 @@ private fun PreviewPanel(
                         roadmap = state.roadmap,
                         palette = palette,
                         isDark = isDark,
+                        own = state.roadmap.id in ownIds,
                         cloningId = cloningId,
                         onClone = { onClone(state.roadmap.id) },
+                        onOpen = { onOpen(state.roadmap.id) },
                         onClose = onClose,
                     )
                 }
@@ -387,8 +399,10 @@ private fun PreviewContent(
     roadmap: PublicRoadmapFullDto,
     palette: GoalLabPalette,
     isDark: Boolean,
+    own: Boolean,
     cloningId: String?,
     onClone: () -> Unit,
+    onOpen: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -415,34 +429,34 @@ private fun PreviewContent(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Полотно завжди на "туманності": підписи вузлів і зірки розраховані на темний фон
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(PanelShape)
-                .nebulaFill(imageResource(Res.drawable.nebula_stars), PanelShape)
+                .treeBackdrop(isDark, PanelShape)
                 .border(0.5.dp, PanelBorder, PanelShape),
             contentAlignment = Alignment.Center,
         ) {
             if (roadmap.nodes.isEmpty()) {
-                Text("This tree has no nodes", style = goalLabTextStyle(Header, 14.sp, FontWeight.Medium))
+                Text("This tree has no nodes", style = goalLabTextStyle(palette.cardTitle, 14.sp, FontWeight.Medium))
             } else {
                 TreeCanvas(
                     nodes = roadmap.nodes.asPreviewNodes(),
                     fitKey = roadmap.id,
                     selectedNodeId = null,
                     onNodeClick = {},
+                    dark = isDark,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
         CloneButton(
-            text = "CLONE TO MY SPACE",
+            text = if (own) "OPEN IN MY SPACE" else "CLONE TO MY SPACE",
             palette = palette,
             cloning = cloningId == roadmap.id,
-            enabled = cloningId == null,
-            onClick = onClone,
+            enabled = own || cloningId == null,
+            onClick = if (own) onOpen else onClone,
             height = 44.dp,
             fontSize = 20.sp,
         )

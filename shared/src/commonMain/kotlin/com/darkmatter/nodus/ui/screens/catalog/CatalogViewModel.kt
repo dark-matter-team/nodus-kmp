@@ -10,6 +10,8 @@ import com.darkmatter.nodus.data.repository.RoadmapRepository
 import com.darkmatter.nodus.ui.common.userMessage
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,10 +28,15 @@ sealed interface CatalogUiState {
 
     data class Error(val message: String) : CatalogUiState
 
-    /** [searching]: новий пошук ще йде, старий список лишається на екрані. */
+    /**
+     * [searching]: новий пошук ще йде, старий список лишається на екрані.
+     * [ownIds]: дерева самого користувача (публічне дерево має той самий id, що й дерево автора),
+     * їх не клонують, а відкривають.
+     */
     data class Content(
         val roadmaps: List<PublicRoadmapSummaryDto>,
         val searching: Boolean = false,
+        val ownIds: Set<String> = emptySet(),
     ) : CatalogUiState
 }
 
@@ -141,10 +148,15 @@ class CatalogViewModel(
 
     fun onCloneErrorShown() = _clone.update { it.copy(error = null) }
 
-    private suspend fun search(query: String) {
+    private suspend fun search(query: String) = coroutineScope {
         _uiState.update { if (it is CatalogUiState.Content) it.copy(searching = true) else CatalogUiState.Loading }
-        _uiState.value = when (val result = repository.getPublicRoadmaps(search = query.takeIf { it.isNotEmpty() })) {
-            is ApiResult.Success -> CatalogUiState.Content(result.data)
+        // Свої дерева разом зі стрічкою: дерево могли щойно опублікувати в Goal Lab. Якщо список
+        // не завантажився, лишаються кнопки "Clone": бекенд дозволяє клонувати й своє дерево
+        val mine = async { repository.getMyRoadmaps() }
+        val result = repository.getPublicRoadmaps(search = query.takeIf { it.isNotEmpty() })
+        val ownIds = (mine.await() as? ApiResult.Success)?.data.orEmpty().mapTo(HashSet()) { it.id }
+        _uiState.value = when (result) {
+            is ApiResult.Success -> CatalogUiState.Content(result.data, ownIds = ownIds)
             is ApiResult.Error -> CatalogUiState.Error(result.userMessage())
         }
     }
