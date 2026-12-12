@@ -38,11 +38,14 @@ internal fun RoadmapSummaryDto.progress(time: TimeProgress? = null): Float = whe
     else -> (completedNodesCount.toFloat() / totalNodesCount).coerceIn(0f, 1f)
 }
 
-/** Рядок під назвою: "40% Progress | 6 of 15 h done", а поки годин нема, як у макеті "50% Progress | 2/4 Nodes Completed". */
+/**
+ * Рядок під назвою: "40% Progress | 6 of 15 h done | 2/4 nodes" (години й закриті вузли), а поки годин нема,
+ * як у макеті "50% Progress | 2/4 Nodes Completed".
+ */
 internal fun RoadmapSummaryDto.progressLabel(time: TimeProgress? = null): String {
     val percent = "${(progress(time) * 100).roundToInt()}% Progress"
     return if (time != null && time.totalMinutes > 0) {
-        "$percent | ${time.hoursLabel()}"
+        "$percent | ${time.hoursLabel()} | $completedNodesCount/$totalNodesCount nodes"
     } else {
         "$percent | $completedNodesCount/$totalNodesCount Nodes Completed"
     }

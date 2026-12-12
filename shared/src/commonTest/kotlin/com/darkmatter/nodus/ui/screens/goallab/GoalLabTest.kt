@@ -95,7 +95,7 @@ class GoalLabTest {
 
         assertEquals(TimeProgress(doneMinutes = 30, totalMinutes = 900), time)
         assertEquals(3, time.percent)
-        assertEquals("3% Progress | 0.5 of 15 h done", roadmap(completed = 1, total = 4).progressLabel(time))
+        assertEquals("3% Progress | 0.5 of 15 h done | 1/4 nodes", roadmap(completed = 1, total = 4).progressLabel(time))
     }
 
     @Test
