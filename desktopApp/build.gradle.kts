@@ -61,7 +61,8 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.darkmatter.nodus"
+            // Назва застосунку в інсталяторі, меню "Пуск" і Програмах (папка встановлення теж NodiSpace)
+            packageName = "NodiSpace"
             packageVersion = "1.0.0"
             // Локальний сервер для повернення з входу Google (com.sun.net.httpserver)
             modules("jdk.httpserver")

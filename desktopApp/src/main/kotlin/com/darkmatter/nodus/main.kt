@@ -28,7 +28,7 @@ fun main() = application {
     )
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Nodus",
+        title = "NodiSpace",
         icon = appIcon,
     ) {
         CompositionLocalProvider(LocalGoogleDesktopClient provides googleClient) {

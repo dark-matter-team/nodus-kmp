@@ -105,13 +105,13 @@ class DesktopGoogleSignInProvider(private val client: GoogleDesktopClient) : Goo
          */
         fun redirectPage(success: Boolean): String {
             val title = if (success) "You&rsquo;re signed in" else "Sign-in was cancelled"
-            val text = if (success) "Return to Nodus to continue. This tab can be closed." else "Return to Nodus to try again. This tab can be closed."
+            val text = if (success) "Return to NodiSpace to continue. This tab can be closed." else "Return to NodiSpace to try again. This tab can be closed."
             // Зірка зі станом Completed з дерева; при скасуванні сіра, як заблокований вузол
             val (starFill, starBorder) = if (success) "#FECCFF" to "#EC89EE" else "#EEEEEE" to "#6A7481"
-            val mark = if (success) """<path d="M34 54 l10 10 l20 -22" fill="none" stroke="#B600B9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>""" else ""
+            val mark = if (success) """<path d="M39 55 l7 7 l14 -15" fill="none" stroke="#B600B9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>""" else ""
             return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nodus</title>
+<title>NodiSpace</title>
 <style>
   html,body{margin:0;height:100%}
   body{display:flex;align-items:center;justify-content:center;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
@@ -123,7 +123,7 @@ class DesktopGoogleSignInProvider(private val client: GoogleDesktopClient) : Goo
   p{font-size:15px;line-height:1.5;margin:0;color:#D0D9FF}
 </style></head>
 <body><main class="card">
-  <p class="brand">NODUS</p>
+  <p class="brand">NODISPACE</p>
   <svg width="96" height="96" viewBox="0 0 100 100" aria-hidden="true">
     <path d="M50 6 L62 36 L94 38 L69 58 L78 90 L50 72 L22 90 L31 58 L6 38 L38 36 Z" fill="$starFill" stroke="$starBorder" stroke-width="5" stroke-linejoin="round"/>
     $mark
