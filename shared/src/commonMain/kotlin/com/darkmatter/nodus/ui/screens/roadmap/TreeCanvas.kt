@@ -213,9 +213,9 @@ private fun starStyle(status: NodeStatus, active: Boolean): StarStyle = when {
 }
 
 /**
- * Пунктир від батька до дитини. Дитина нижче (звичайне дерево згори вниз): плавна S-крива від низу
- * підпису батька ([labelBottom] від його центру) до верху зірки дитини. Інакше (вузол перетягнули вище
- * чи вбік) пряма від краю до краю зірок.
+ * Пряма пунктирна лінія від батька до дитини, як у сузір'ї. Дитина нижче (звичайне дерево згори вниз): від низу
+ * підпису батька ([labelBottom] від його центру), щоб лінія не перекреслювала підпис, до верху зірки дитини.
+ * Інакше (вузол перетягнули вище чи вбік) від краю до краю зірок.
  */
 private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, labelBottom: Float, ink: TreeInk) {
     val color = if (childStatus == NodeStatus.Locked) ink.edgeLocked else ink.edge
@@ -223,12 +223,7 @@ private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus
     val start = Offset(from.x, from.y + labelBottom)
     val end = Offset(to.x, to.y - starRadius * 1.15f)
     if (end.y - start.y >= starRadius) {
-        val midY = (start.y + end.y) / 2f
-        val curve = Path().apply {
-            moveTo(start.x, start.y)
-            cubicTo(start.x, midY, end.x, midY, end.x, end.y)
-        }
-        drawPath(curve, color, style = stroke)
+        drawLine(color, start = start, end = end, strokeWidth = stroke.width, pathEffect = stroke.pathEffect)
         return
     }
     val direction = to - from
