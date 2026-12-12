@@ -25,7 +25,7 @@ class TreeGeometryTest {
         positionY = y,
     )
 
-    // Як розставляє бекенд: рівень × 280, рядок × 160
+    // Сітка бекенда (рівень × 280, рядок × 160) лише задає порядок братів; позиції рахує constellationLayout
     private val tree = listOf(
         node("root", null, 0.0, 80.0),
         node("a", "root", 280.0, 0.0),
@@ -34,12 +34,14 @@ class TreeGeometryTest {
     )
 
     @Test
-    fun treeGrowsTopDownAndIsScaledFromDpToPixels() {
+    fun treeGrowsTopDownAsConstellationAndIsScaledFromDpToPixels() {
         val geometry = TreeGeometry(tree, unit = 2f)
 
-        // b: рівень 1 (280) стає висотою 170 dp, рядок 160 стає шириною 220 dp
-        assertEquals(Offset(440f, 340f), geometry.positionOf(tree[2]))
-        assertEquals(Offset(220f, 0f), geometry.positionOf(tree[0]))
+        // Корені в ряд угорі за сіткою (сирота в рядку 0 ліворуч), діти кореня (по 1 год, лінія 130 dp) під ним по обидва боки
+        assertEquals(Offset(0f, 0f), geometry.positionOf(tree[3]))
+        assertEquals(Offset(660f, 0f), geometry.positionOf(tree[0]))
+        assertEquals(Offset(440f, 260f), geometry.positionOf(tree[1]))
+        assertEquals(Offset(880f, 260f), geometry.positionOf(tree[2]))
     }
 
     @Test
@@ -53,7 +55,7 @@ class TreeGeometryTest {
     fun boundsCoverAllNodesWithMargin() {
         val bounds = TreeGeometry(tree, unit = 1f).bounds(margin = 10f)
 
-        assertEquals(Rect(-10f, -10f, 230f, 350f), bounds)
+        assertEquals(Rect(-10f, -10f, 450f, 140f), bounds)
         assertNull(TreeGeometry(emptyList(), unit = 1f).bounds(margin = 10f))
     }
 
@@ -61,8 +63,8 @@ class TreeGeometryTest {
     fun tapHitsStarOrItsLabel() {
         val geometry = TreeGeometry(tree, unit = 1f)
 
-        assertEquals("a", geometry.nodeAt(Offset(10f, 200f), halfWidth = 50f, above = 20f, below = 60f)?.id)
-        assertNull(geometry.nodeAt(Offset(110f, 100f), halfWidth = 50f, above = 20f, below = 60f))
+        assertEquals("a", geometry.nodeAt(Offset(230f, 160f), halfWidth = 50f, above = 20f, below = 60f)?.id)
+        assertNull(geometry.nodeAt(Offset(330f, 90f), halfWidth = 50f, above = 20f, below = 60f))
     }
 
     @Test

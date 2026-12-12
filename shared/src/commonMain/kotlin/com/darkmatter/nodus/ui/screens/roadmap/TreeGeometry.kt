@@ -7,23 +7,16 @@ import com.darkmatter.nodus.data.model.NodeDto
 import kotlin.math.min
 
 /**
- * Бекенд кладе рівні дерева вздовж X (рівень × 280) і братів вздовж Y (рядок × 160), тобто зліва направо.
- * На екрані дерево росте згори вниз: рядок бекенда стає горизонталлю, рівень вертикаллю. Брати стоять
- * на 220 dp, ширше за підпис (200 dp), а рівні на 170 dp: між ними лише зірка й підпис під нею.
- * Позиції на бекенді не змінюються, тож додавання й переміщення вузлів рахують у його сітці.
- */
-private const val SIBLING_SCALE = 220f / 160f
-private const val LEVEL_SCALE = 170f / 280f
-
-/**
- * Геометрія полотна без Compose: координати вузлів розставив бекенд, тут лише поворот згори вниз,
- * рамка дерева, вміщення у вікно, зум і влучання тапом.
+ * Геометрія полотна без Compose: позиції вузлів "сузір'ям" (constellationLayout, корінь угорі, довжина лінії
+ * за годинами вузла), рамка дерева, вміщення у вікно, зум і влучання тапом. Позиції з бекенда тут не потрібні:
+ * він і далі зберігає свою сітку, у якій рахують додавання й переміщення вузлів.
  * Усі значення в пікселях; [unit] переводить dp у пікселі.
  */
 internal class TreeGeometry(private val nodes: List<NodeDto>, private val unit: Float) {
 
-    fun positionOf(node: NodeDto): Offset =
-        Offset(node.positionY.toFloat() * SIBLING_SCALE * unit, node.positionX.toFloat() * LEVEL_SCALE * unit)
+    private val layout = constellationLayout(nodes)
+
+    fun positionOf(node: NodeDto): Offset = (layout[node.id] ?: Offset.Zero) * unit
 
     /** Пари батько → дитина; вузол без батька або з батьком поза деревом ребра не має. */
     val edges: List<Pair<NodeDto, NodeDto>> = nodes.mapNotNull { child ->
