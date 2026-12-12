@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,20 @@ internal val ExpandedSizes = OnboardingSizes(
     dotSize = 20.dp,
     dotSpacing = 29.dp,
 )
+
+/**
+ * Кнопки й крапки десктопного макета для вікна [width]×[height], зменшені в тій самій пропорції, що й увесь
+ * інформаційний онбординг: фрейм розрахований на 1512×982, у меншому вікні кнопки 282×61 займали півекрана.
+ */
+internal fun expandedSizesFor(width: Dp, height: Dp): OnboardingSizes {
+    val scale = min(width / ExpandedDesignWidth, height / ExpandedDesignHeight).coerceAtMost(1f)
+    return ExpandedSizes.copy(
+        buttonFontSize = ExpandedSizes.buttonFontSize * scale,
+        buttonSize = ExpandedSizes.buttonSize * scale,
+        dotSize = ExpandedSizes.dotSize * scale,
+        dotSpacing = ExpandedSizes.dotSpacing * scale,
+    )
+}
 
 @Composable
 fun OnboardingScreen(
