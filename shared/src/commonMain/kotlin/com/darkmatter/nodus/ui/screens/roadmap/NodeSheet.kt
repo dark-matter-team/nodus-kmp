@@ -67,6 +67,7 @@ private val CheckboxShape = RoundedCornerShape(8.dp)
  * [node] null: вузол не вибрано (на десктопі панель стоїть завжди й показує підказку).
  * [onClose] null: кнопки закриття немає. Пункти відмічаються лише на доступному вузлі;
  * [pendingItemIds] ще йдуть на бекенд, [completing]: вузол зараз завершується.
+ * [onAddAfter], [onEdit], [onDelete]: новий вузол після цього, редагування й видалення (KNU-85).
  */
 @Composable
 internal fun NodeSheet(
@@ -74,6 +75,9 @@ internal fun NodeSheet(
     onClose: (() -> Unit)?,
     onToggleItem: (itemId: String) -> Unit,
     onComplete: (nodeId: String) -> Unit,
+    onAddAfter: (nodeId: String) -> Unit,
+    onEdit: (nodeId: String) -> Unit,
+    onDelete: (nodeId: String) -> Unit,
     pendingItemIds: Set<String>,
     completing: Boolean,
     modifier: Modifier = Modifier,
@@ -106,6 +110,11 @@ internal fun NodeSheet(
                     )
                 } else {
                     NodeDetails(node, onToggleItem, pendingItemIds, Modifier.weight(1f, fill = false))
+                    NodeActions(
+                        onAddAfter = { onAddAfter(node.id) },
+                        onEdit = { onEdit(node.id) },
+                        onDelete = { onDelete(node.id) },
+                    )
                     if (node.status == NodeStatus.Available) {
                         CompleteButton(
                             enabled = node.canComplete() && pendingItemIds.isEmpty() && !completing,
@@ -196,6 +205,25 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
                 textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
             ),
         )
+    }
+}
+
+/** Дії з вузлом: новий крок після нього, редагування, видалення (світлі пігулки, як Archive і Delete у Goal Lab). */
+@Composable
+private fun NodeActions(onAddAfter: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("+ STEP AFTER" to onAddAfter, "EDIT" to onEdit, "DELETE" to onDelete).forEach { (text, onClick) ->
+            PillButton(
+                text = text,
+                fill = SolidColor(GoalLabPalette.Dark.pillFill),
+                textColor = GoalLabPalette.Dark.pillText,
+                enabled = true,
+                onClick = onClick,
+                modifier = Modifier.weight(if (text.startsWith("+")) 1.4f else 1f),
+                height = 32.dp,
+                fontSize = 14.sp,
+            )
+        }
     }
 }
 
