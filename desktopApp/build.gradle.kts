@@ -60,7 +60,7 @@ compose.desktop {
         jvmArgs += desktopJvmArgs
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             // Назва застосунку в інсталяторі, меню "Пуск" і Програмах (папка встановлення теж NodiSpace)
             packageName = "NodiSpace"
             packageVersion = "1.0.0"
@@ -68,6 +68,10 @@ compose.desktop {
             modules("jdk.httpserver")
 
             // Логотип "logo dark" з Figma
+            // Windows-інсталятор (.exe і .msi) створює ярлики в меню "Пуск" (група NodiSpace) і на робочому столі
+            windows.menu = true
+            windows.menuGroup = "NodiSpace"
+            windows.shortcut = true
             windows.iconFile.set(project.file("icons/app_icon.ico"))
             macOS.iconFile.set(project.file("icons/app_icon.icns"))
             linux.iconFile.set(project.file("icons/app_icon.png"))
