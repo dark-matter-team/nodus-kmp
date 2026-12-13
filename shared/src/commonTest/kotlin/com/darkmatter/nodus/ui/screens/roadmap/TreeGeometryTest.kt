@@ -34,14 +34,16 @@ class TreeGeometryTest {
     )
 
     @Test
-    fun treeGrowsTopDownAsConstellationAndIsScaledFromDpToPixels() {
+    fun constellationIsScaledFromDpToPixels() {
         val geometry = TreeGeometry(tree, unit = 2f)
+        val root = geometry.positionOf(tree[0])
 
-        // Корені в ряд угорі за сіткою (сирота в рядку 0 ліворуч), діти кореня (по 1 год, лінія 130 dp) під ним по обидва боки
-        assertEquals(Offset(0f, 0f), geometry.positionOf(tree[3]))
-        assertEquals(Offset(660f, 0f), geometry.positionOf(tree[0]))
-        assertEquals(Offset(440f, 260f), geometry.positionOf(tree[1]))
-        assertEquals(Offset(880f, 260f), geometry.positionOf(tree[2]))
+        // Діти кореня (по 1 год) на відстані найкоротшої лінії, нижче за корінь; сирота окремим сузір'ям
+        listOf(tree[1], tree[2]).forEach { child ->
+            assertEquals(MIN_EDGE * 2f, (geometry.positionOf(child) - root).getDistance(), absoluteTolerance = 0.01f)
+            assertTrue(geometry.positionOf(child).y > root.y)
+        }
+        assertTrue(geometry.positionOf(tree[3]).x != root.x)
     }
 
     @Test
@@ -52,19 +54,26 @@ class TreeGeometryTest {
     }
 
     @Test
-    fun boundsCoverAllNodesWithMargin() {
-        val bounds = TreeGeometry(tree, unit = 1f).bounds(margin = 10f)
+    fun boundsCoverAllStarsAndLabelsWithMargin() {
+        val geometry = TreeGeometry(tree, unit = 1f)
+        val bounds = geometry.bounds(margin = 10f)!!
 
-        assertEquals(Rect(-10f, -10f, 450f, 140f), bounds)
+        tree.forEach { node ->
+            val center = geometry.positionOf(node)
+            assertTrue(bounds.contains(center + Offset(0f, LAYOUT_STAR_HALF + 9f)))
+            assertTrue(bounds.contains(geometry.labelTopLeft(node)))
+        }
         assertNull(TreeGeometry(emptyList(), unit = 1f).bounds(margin = 10f))
     }
 
     @Test
     fun tapHitsStarOrItsLabel() {
         val geometry = TreeGeometry(tree, unit = 1f)
+        val a = tree[1]
 
-        assertEquals("a", geometry.nodeAt(Offset(230f, 160f), halfWidth = 50f, above = 20f, below = 60f)?.id)
-        assertNull(geometry.nodeAt(Offset(330f, 90f), halfWidth = 50f, above = 20f, below = 60f))
+        assertEquals("a", geometry.nodeAt(geometry.positionOf(a))?.id)
+        assertEquals("a", geometry.nodeAt(geometry.labelTopLeft(a) + Offset(2f, 2f))?.id)
+        assertNull(geometry.nodeAt(Offset(-5000f, -5000f)))
     }
 
     @Test

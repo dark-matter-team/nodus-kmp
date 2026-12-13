@@ -88,7 +88,6 @@ internal fun TreeCanvas(
 ) {
     val ink = if (dark) DarkInk else LightInk
     val density = LocalDensity.current
-    val geometry = remember(nodes, density) { TreeGeometry(nodes, unit = density.density) }
     val currentOnNodeClick by rememberUpdatedState(onNodeClick)
 
     val starRadius = with(density) { StarRadius.toPx() }
@@ -110,6 +109,10 @@ internal fun TreeCanvas(
             )
         }
     }
+    // Розкладка залежить лише від будови дерева й розмірів підписів: відмітки чеклиста її не перераховують
+    val labelSizes = labels.mapValues { (_, layout) -> Size(layout.size.width / density.density, layout.size.height / density.density) }
+    val structure = nodes.map { listOf(it.id, it.parentNodeId, it.estimatedMinutes, it.positionX, it.positionY) }
+    val geometry = remember(structure, labelSizes, density) { TreeGeometry(nodes, unit = density.density, labelSizes = labelSizes) }
 
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -117,7 +120,7 @@ internal fun TreeCanvas(
         // розміру (картка вузла під полотном, ресайз вікна) зсув і зум не скидають.
         // Жести нижче прив'язані саме до цього стану
         val transformState = remember(fitKey, viewport.isEmpty()) {
-            val bounds = geometry.bounds(margin = labelWidth / 2f)
+            val bounds = geometry.bounds(margin = starRadius)
             mutableStateOf(
                 if (bounds == null || viewport.isEmpty()) {
                     CanvasTransform(1f, Offset.Zero)
@@ -150,12 +153,7 @@ internal fun TreeCanvas(
                 }
                 .pointerInput(geometry, transformState) {
                     detectTapGestures { position ->
-                        geometry.nodeAt(
-                            contentPoint = transform.toContent(position),
-                            halfWidth = labelWidth / 2f,
-                            above = starRadius * 1.3f,
-                            below = starRadius + labelGap + labelHeight,
-                        ).let(currentOnNodeClick)
+                        geometry.nodeAt(transform.toContent(position)).let(currentOnNodeClick)
                     }
                 }
                 // Коліщатко миші на десктопі: зум навколо курсора
@@ -177,14 +175,12 @@ internal fun TreeCanvas(
                 scale(transform.scale, transform.scale, pivot = Offset.Zero)
             }) {
                 geometry.edges.forEach { (parent, child) ->
-                    // Ребро виходить з-під підпису батька, а не перетинає його
-                    val labelBottom = starRadius + labelGap + (labels[parent.id]?.size?.height ?: 0) + labelGap
-                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius, labelBottom, ink)
+                    drawEdge(geometry.positionOf(parent), geometry.positionOf(child), child.status, starRadius, ink)
                 }
                 nodes.forEach { node ->
                     val center = geometry.positionOf(node)
                     drawStar(center, node.status, starRadius, selected = node.id == selectedNodeId)
-                    labels[node.id]?.let { drawLabel(it, center, starRadius + labelGap) }
+                    labels[node.id]?.let { drawText(it, topLeft = geometry.labelTopLeft(node)) }
                 }
             }
         }
@@ -213,24 +209,23 @@ private fun starStyle(status: NodeStatus, active: Boolean): StarStyle = when {
 }
 
 /**
- * Пряма пунктирна лінія від батька до дитини, як у сузір'ї. Дитина нижче (звичайне дерево згори вниз): від низу
- * підпису батька ([labelBottom] від його центру), щоб лінія не перекреслювала підпис, до верху зірки дитини.
- * Інакше (вузол перетягнули вище чи вбік) від краю до краю зірок.
+ * Пряма пунктирна лінія від зірки батька до зірки дитини, як у сузір'ї: спрямована з центру в центр
+ * і обрізана на краях зірок, щоб не заходити на них.
  */
-private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, labelBottom: Float, ink: TreeInk) {
+private fun DrawScope.drawEdge(from: Offset, to: Offset, childStatus: NodeStatus, starRadius: Float, ink: TreeInk) {
     val color = if (childStatus == NodeStatus.Locked) ink.edgeLocked else ink.edge
-    val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
-    val start = Offset(from.x, from.y + labelBottom)
-    val end = Offset(to.x, to.y - starRadius * 1.15f)
-    if (end.y - start.y >= starRadius) {
-        drawLine(color, start = start, end = end, strokeWidth = stroke.width, pathEffect = stroke.pathEffect)
-        return
-    }
     val direction = to - from
     val length = direction.getDistance()
-    if (length <= starRadius * 2.2f) return
-    val step = direction / length * (starRadius * 1.1f)
-    drawLine(color, start = from + step, end = to - step, strokeWidth = stroke.width, pathEffect = stroke.pathEffect)
+    val trim = starRadius * 1.15f
+    if (length <= trim * 2f) return
+    val step = direction / length * trim
+    drawLine(
+        color,
+        start = from + step,
+        end = to - step,
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
+    )
 }
 
 /**
@@ -254,10 +249,6 @@ private fun DrawScope.drawStar(center: Offset, status: NodeStatus, radius: Float
     if (selected && status != NodeStatus.Available) {
         drawCircle(NodusColors.StarActiveBorder, radius = radius * 1.35f, center = center, style = Stroke(2.dp.toPx()))
     }
-}
-
-private fun DrawScope.drawLabel(layout: TextLayoutResult, starCenter: Offset, offsetBelow: Float) {
-    drawText(layout, topLeft = Offset(starCenter.x - layout.size.width / 2f, starCenter.y + offsetBelow))
 }
 
 /** П'ятикутна зірка вершиною догори із заокругленими кутами, пропорції з макета (внутрішній радіус 0.47). */

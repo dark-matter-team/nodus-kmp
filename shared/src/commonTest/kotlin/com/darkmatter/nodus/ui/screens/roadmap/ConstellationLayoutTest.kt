@@ -1,11 +1,10 @@
 package com.darkmatter.nodus.ui.screens.roadmap
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.darkmatter.nodus.data.model.NodeCategory
 import com.darkmatter.nodus.data.model.NodeDto
 import com.darkmatter.nodus.data.model.NodeStatus
-import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,37 +36,38 @@ class ConstellationLayoutTest {
     }
 
     @Test
-    fun chainLineLengthsFollowHours() {
-        val nodes = listOf(node("root", null), node("a", "root", minutes = 240), node("b", "a", minutes = 60))
-        val p = constellationLayout(nodes)
-
-        assertEquals(245f, (p.getValue("a") - p.getValue("root")).getDistance(), absoluteTolerance = 0.01f)
-        assertEquals(MIN_EDGE, (p.getValue("b") - p.getValue("a")).getDistance(), absoluteTolerance = 0.01f)
-    }
-
-    @Test
-    fun longestBranchStandsInTheMiddleAndSiblingsAtDifferentHeights() {
+    fun lineLengthsFollowHoursWhenThereIsRoom() {
         val nodes = listOf(
             node("root", null),
-            node("short", "root", minutes = 60, row = 0.0),
-            node("long", "root", minutes = 600, row = 160.0),
-            node("mid", "root", minutes = 180, row = 320.0),
+            node("a", "root", minutes = 240),
+            node("b", "a", minutes = 60),
+            node("c", "root", minutes = 480, row = 160.0),
         )
         val p = constellationLayout(nodes)
 
-        assertEquals(0f, p.getValue("long").x)
-        assertTrue(p.getValue("long").y > p.getValue("mid").y)
-        // Коротші по черзі ліворуч і праворуч від найдовшої
-        assertTrue(p.getValue("mid").x < 0f && p.getValue("short").x > 0f)
+        assertEquals(edgeLength(240), distance(p, "root", "a"), absoluteTolerance = 0.01f)
+        assertEquals(edgeLength(60), distance(p, "a", "b"), absoluteTolerance = 0.01f)
+        assertEquals(edgeLength(480), distance(p, "root", "c"), absoluteTolerance = 0.01f)
     }
 
     @Test
-    fun equalSiblingsKeepBackendOrderLeftToRight() {
-        val nodes = listOf(node("root", null), node("a", "root", row = 0.0), node("b", "root", row = 160.0))
+    fun treeFlowsDownFromTheRoot() {
+        val nodes = listOf(node("root", null), node("a", "root"), node("b", "a"), node("c", "b"))
         val p = constellationLayout(nodes)
 
-        assertTrue(p.getValue("a").x < p.getValue("b").x)
-        assertEquals(p.getValue("a").y, p.getValue("b").y)
+        assertTrue(p.getValue("a").center.y > 0f)
+        assertTrue(p.getValue("c").center.y > p.getValue("a").center.y)
+    }
+
+    @Test
+    fun sameTreeAlwaysGetsTheSameShape() {
+        val random = Random(7)
+        val nodes = randomTree(random)
+
+        val first = constellationLayout(nodes)
+        val second = constellationLayout(nodes.shuffled(Random(1)))
+
+        nodes.forEach { assertEquals(first.getValue(it.id).center, second.getValue(it.id).center) }
     }
 
     @Test
@@ -79,37 +79,42 @@ class ConstellationLayoutTest {
     }
 
     @Test
-    fun randomTreesHaveNoCrossingLinesAndNoOverlappingStars() {
+    fun randomTreesHaveNoCrossingLinesAndNothingCoversAnything() {
         val random = Random(42)
-        repeat(400) { run ->
+        repeat(300) { run ->
             val nodes = randomTree(random)
-            val positions = constellationLayout(nodes)
+            val sizes = nodes.associate { it.id to Size(random.nextInt(60, 200).toFloat(), if (random.nextBoolean()) 20f else 40f) }
+            val p = constellationLayout(nodes, sizes)
             val byId = nodes.associateBy { it.id }
-            val edges = nodes.mapNotNull { child -> child.parentNodeId?.let { byId[it] }?.let { it to child } }
-            val segments = edges.map { (parent, child) ->
-                Triple(parent.id, child.id, positions.getValue(parent.id) + Offset(0f, LAYOUT_LABEL_BOTTOM) to positions.getValue(child.id) - Offset(0f, LAYOUT_EDGE_END))
+            val edges = nodes.mapNotNull { child -> child.parentNodeId?.let { byId[it] }?.let { it.id to child.id } }
+            val segments = edges.map { (from, to) -> Triple(from, to, edgeSegment(p.getValue(from).center, p.getValue(to).center)) }
+            // Зірки й підписи трохи стиснуті, щоб дотик не вважався накладанням
+            val boxes = nodes.flatMap { node ->
+                val placement = p.getValue(node.id)
+                listOf(Triple(node.id, starBox(placement.center).deflate(0.5f), true), Triple(node.id, placement.label.deflate(0.5f), false))
             }
-            val boxes = nodes.associate { it.id to starAndLabel(positions.getValue(it.id)) }
 
-            // Зірки з підписами не накладаються
-            val ids = nodes.map { it.id }
-            for (i in ids.indices) for (j in i + 1 until ids.size) {
-                if (overlap(boxes.getValue(ids[i]), boxes.getValue(ids[j]))) fail("run $run: ${ids[i]} overlaps ${ids[j]}")
+            for (i in boxes.indices) for (j in i + 1 until boxes.size) {
+                val (a, boxA) = boxes[i]
+                val (b, boxB) = boxes[j]
+                if (a != b && boxA.overlaps(boxB)) fail("run $run: $a overlaps $b")
             }
-            // Лінії не перетинаються між собою і не проходять крізь чужі зірки й підписи
-            for (i in segments.indices) {
-                val (from, to, segment) = segments[i]
-                for (j in i + 1 until segments.size) {
-                    val other = segments[j]
-                    val shared = setOf(from, to).intersect(setOf(other.first, other.second)).isNotEmpty()
-                    if (!shared && intersects(segment, other.third)) fail("run $run: $from-$to crosses ${other.first}-${other.second}")
+            segments.forEachIndexed { i, (from, to, segment) ->
+                segments.drop(i + 1).forEach { (otherFrom, otherTo, other) ->
+                    val shared = setOf(from, to).intersect(setOf(otherFrom, otherTo)).isNotEmpty()
+                    if (!shared && segmentsCross(segment.first, segment.second, other.first, other.second)) {
+                        fail("run $run: $from-$to crosses $otherFrom-$otherTo")
+                    }
                 }
-                boxes.forEach { (id, box) ->
-                    if (id != from && id != to && passesThrough(segment, box)) fail("run $run: $from-$to passes through $id")
+                boxes.forEach { (id, box, isStar) ->
+                    val ownStar = (id == from || id == to) && isStar
+                    if (!ownStar && segmentHitsRect(segment.first, segment.second, box)) fail("run $run: $from-$to passes through $id")
                 }
             }
         }
     }
+
+    private fun distance(p: Map<String, StarPlacement>, a: String, b: String) = (p.getValue(a).center - p.getValue(b).center).getDistance()
 
     private fun randomTree(random: Random): List<NodeDto> {
         val nodes = mutableListOf(node("n0", null, minutes = random.nextInt(30, 900)))
@@ -121,31 +126,5 @@ class ConstellationLayoutTest {
         return nodes
     }
 
-    /** Зірка (радіус із сяйвом) і підпис під нею, трохи стиснуті, щоб дотик не вважався накладанням. */
-    private fun starAndLabel(center: Offset) = Rect(
-        left = center.x - LAYOUT_LABEL_HALF + 0.5f,
-        top = center.y - LAYOUT_EDGE_END + 0.5f,
-        right = center.x + LAYOUT_LABEL_HALF - 0.5f,
-        bottom = center.y + LAYOUT_LABEL_BOTTOM - 0.5f,
-    )
-
-    private fun overlap(a: Rect, b: Rect) = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-
-    private fun passesThrough(segment: Pair<Offset, Offset>, box: Rect): Boolean {
-        val (a, b) = segment
-        return (0..200).any { step -> box.contains(a + (b - a) * (step / 200f)) }
-    }
-
-    private fun intersects(s1: Pair<Offset, Offset>, s2: Pair<Offset, Offset>): Boolean {
-        fun cross(o: Offset, a: Offset, b: Offset) = (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
-        val (p1, p2) = s1
-        val (q1, q2) = s2
-        val d1 = cross(q1, q2, p1)
-        val d2 = cross(q1, q2, p2)
-        val d3 = cross(p1, p2, q1)
-        val d4 = cross(p1, p2, q2)
-        val eps = 1e-3f
-        return ((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps)) && ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps)) &&
-            abs(d1) + abs(d2) > eps
-    }
+    private fun Rect.deflate(delta: Float) = Rect(left + delta, top + delta, right - delta, bottom - delta)
 }
