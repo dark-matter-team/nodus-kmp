@@ -34,8 +34,8 @@ val onboardingSlides = listOf(
         wideImage = Res.drawable.onboarding_slide2_wide,
     ),
     OnboardingSlide(
-        title = "LEVEL UP EVERY DAY",
-        description = "Boost your RPG stars, maintain daily streaks, and unblock cosmic rewards.",
+        title = "TRACK YOUR PROGRESS",
+        description = "Complete checklists, unlock the next stars and keep your progress on every device",
         image = Res.drawable.onboarding_slide3,
         wideImage = Res.drawable.onboarding_slide3_wide,
     ),
