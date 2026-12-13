@@ -16,13 +16,13 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +41,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.data.model.RoadmapSummaryDto
 import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NebulaBackground
+import androidx.compose.foundation.layout.RowScope
+import com.darkmatter.nodus.ui.screens.GoalFormConfirmDialog
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_add
+import nodus.shared.generated.resources.ic_archive
+import nodus.shared.generated.resources.ic_arrow_forward
+import nodus.shared.generated.resources.ic_check
+import nodus.shared.generated.resources.ic_unarchive
+import nodus.shared.generated.resources.ic_upload
+import org.jetbrains.compose.resources.DrawableResource
 
 // Від цієї ширини вмісту шапка й кнопка New Goal як на десктопному макеті
 private val WideLayout = 600.dp
@@ -79,6 +89,16 @@ fun GoalLabScreen(
         if (notice != null) {
             snackbarHostState.showSnackbar(notice)
             viewModel.onNoticeShown()
+        }
+    }
+    // Архівування зворотне, тож замість підтвердження снекбар з Undo (так радять Material і HIG)
+    val archivedId = (state as? GoalLabUiState.Content)?.archivedId
+    LaunchedEffect(archivedId) {
+        if (archivedId != null) {
+            // Стан скидається після показу: інакше зміна ключа скасувала б снекбар одразу
+            val result = snackbarHostState.showSnackbar("Tree moved to the archive", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            viewModel.onArchivedShown()
+            if (result == SnackbarResult.ActionPerformed) viewModel.restore(archivedId)
         }
     }
 
@@ -180,13 +200,14 @@ private fun RoadmapGrid(
             Text("Active Trees", style = goalLabTextStyle(palette.header, 24.sp, FontWeight.Medium))
         }
         if (state.activeRoadmaps.isEmpty()) {
-            fullWidth("empty") { EmptyActive(palette, onNewGoal) }
+            fullWidth("empty") { EmptyActive(palette, hasArchived = state.archivedRoadmaps.isNotEmpty(), onNewGoal = onNewGoal) }
         }
         items(state.activeRoadmaps, key = { it.id }) { roadmap ->
             RoadmapCard(
                 roadmap = roadmap,
                 palette = palette,
                 busy = roadmap.id in state.busyIds,
+                time = state.times[roadmap.id],
                 detailsAction = { enabled ->
                     // Опубліковане дерево можна оновити в каталозі тим самим діалогом
                     PillButton(
@@ -196,14 +217,21 @@ private fun RoadmapGrid(
                         enabled = enabled,
                         onClick = { onPublish(roadmap.id) },
                         modifier = Modifier.padding(start = 12.dp),
-                        height = 26.dp,
-                        fontSize = 13.sp,
+                        height = 34.dp,
+                        fontSize = 14.sp,
+                        icon = if (roadmap.isPublic) Res.drawable.ic_check else Res.drawable.ic_upload,
                     )
                 },
             ) { enabled ->
-                PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
-                PillButton("Archive", SolidColor(palette.pillFill), palette.pillText, enabled, { onArchive(roadmap.id) }, Modifier.weight(1f))
-                PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+                CardActions(
+                    palette = palette,
+                    enabled = enabled,
+                    secondary = "Archive",
+                    secondaryIcon = Res.drawable.ic_archive,
+                    onOpen = { onOpen(roadmap.id) },
+                    onSecondary = { onArchive(roadmap.id) },
+                    onDelete = { onDelete(roadmap) },
+                )
             }
         }
         fullWidth("archive") {
@@ -221,10 +249,16 @@ private fun RoadmapGrid(
                 }
             }
             items(state.archivedRoadmaps, key = { it.id }) { roadmap ->
-                RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds) { enabled ->
-                    PillButton("Open", palette.accentFill, palette.accentText, enabled, { onOpen(roadmap.id) }, Modifier.weight(1f))
-                    PillButton("Restore", SolidColor(palette.pillFill), palette.pillText, enabled, { onRestore(roadmap.id) }, Modifier.weight(1f))
-                    PillButton("Delete", SolidColor(palette.pillFill), palette.pillText, enabled, { onDelete(roadmap) }, Modifier.weight(1f))
+                RoadmapCard(roadmap, palette, busy = roadmap.id in state.busyIds, time = state.times[roadmap.id]) { enabled ->
+                    CardActions(
+                        palette = palette,
+                        enabled = enabled,
+                        secondary = "Restore",
+                        secondaryIcon = Res.drawable.ic_unarchive,
+                        onOpen = { onOpen(roadmap.id) },
+                        onSecondary = { onRestore(roadmap.id) },
+                        onDelete = { onDelete(roadmap) },
+                    )
                 }
             }
         }
@@ -236,14 +270,28 @@ private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit
 }
 
 @Composable
-private fun EmptyActive(palette: GoalLabPalette, onNewGoal: (() -> Unit)?) {
+private fun EmptyActive(palette: GoalLabPalette, hasArchived: Boolean, onNewGoal: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "No goals yet. Describe one and get your skill tree",
+            // Якщо всі дерева в архіві, "No goals yet" вводило б в оману
+            text = if (hasArchived) {
+                "No active trees. Restore one from the archive below or start a new goal"
+            } else {
+                "No goals yet. Describe one and get your skill tree"
+            },
             style = goalLabTextStyle(palette.cardText, 16.sp, FontWeight.Medium),
         )
         if (onNewGoal != null) {
-            PillButton("Create your first tree", palette.accentFill, palette.accentText, enabled = true, onClick = onNewGoal)
+            PillButton(
+                text = if (hasArchived) "New goal" else "Create your first tree",
+                fill = palette.accentFill,
+                textColor = palette.accentText,
+                enabled = true,
+                onClick = onNewGoal,
+                height = 40.dp,
+                fontSize = 16.sp,
+                icon = Res.drawable.ic_add,
+            )
         }
     }
 }
@@ -262,11 +310,31 @@ private fun ErrorState(message: String, palette: GoalLabPalette, onRetry: () -> 
 
 @Composable
 private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete \"$title\"?") },
-        text = { Text("The tree and all its progress will be deleted. This can't be undone.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    GoalFormConfirmDialog(
+        title = "DELETE TREE?",
+        text = "\"$title\" and all its progress will be deleted. This can't be undone.",
+        confirm = "DELETE",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
+}
+
+/**
+ * Кнопки картки дерева: Open (головна, ширша), Archive чи Restore, і червоний кошик у кінці ряду,
+ * щоб незворотну дію не натиснули випадково замість сусідньої.
+ */
+@Composable
+private fun RowScope.CardActions(
+    palette: GoalLabPalette,
+    enabled: Boolean,
+    secondary: String,
+    secondaryIcon: DrawableResource,
+    onOpen: () -> Unit,
+    onSecondary: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    // 40 dp заввишки, як кнопки Material 3; з відступами картки область натискання не менша за 48 dp
+    PillButton("Open", palette.accentFill, palette.accentText, enabled, onOpen, Modifier.weight(1.2f), height = 40.dp, fontSize = 16.sp, icon = Res.drawable.ic_arrow_forward)
+    PillButton(secondary, SolidColor(palette.pillFill), palette.pillText, enabled, onSecondary, Modifier.weight(1f), height = 40.dp, fontSize = 16.sp, icon = secondaryIcon)
+    DeleteIconButton(enabled = enabled, onClick = onDelete, description = "Delete tree")
 }

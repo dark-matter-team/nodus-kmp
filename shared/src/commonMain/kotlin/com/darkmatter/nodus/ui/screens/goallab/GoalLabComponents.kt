@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +50,10 @@ import com.darkmatter.nodus.ui.screens.auth.softLightFill
 import com.darkmatter.nodus.ui.theme.NodusColors
 import com.darkmatter.nodus.ui.theme.iosevkaCharonFontFamily
 import com.darkmatter.nodus.ui.theme.outerShadow
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_delete
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Shadow as TextShadow
 import androidx.compose.ui.graphics.shadow.Shadow as BoxShadow
 
@@ -76,7 +83,8 @@ internal class GoalLabPalette(
                 1f to Color(0xFF340F4E),
             ),
             accentText = Color(0xFFF4EAF9),
-            archiveTitle = Brush.horizontalGradient(0f to Color(0xFF7D5BD7), 0.78f to Color(0xFFC0AEF3)),
+            // Світліше, ніж у макеті (7D5BD7 -> C0AEF3): на фіолетовій картці той градієнт мав замалий контраст
+            archiveTitle = Brush.horizontalGradient(0f to Color(0xFFC9B6FF), 0.78f to Color(0xFFF3E8FF)),
             arrowCircle = Color(0xFFAF9AE9).copy(alpha = 0.6f),
             arrow = Color(0xFF210372),
         )
@@ -140,7 +148,18 @@ internal fun GlassCard(modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
-/** Кнопка-пігулка з макета: Open з градієнтом, Archive і Delete світлі. */
+/** Червона заливка небезпечних дій (Delete, Delete account), як плашка Advanced у формі цілі. */
+internal val DangerFill = Brush.horizontalGradient(
+    0f to Color(0xFFC71517).copy(alpha = 0.85f),
+    0.5f to Color(0xFF951B1D).copy(alpha = 0.85f),
+    1f to Color(0xFFC71517).copy(alpha = 0.85f),
+)
+internal val DangerText = Color(0xFFFFE3EA)
+
+/**
+ * Кнопка-пігулка з макета: Open з градієнтом, Archive світла, Delete червона ([DangerFill]).
+ * [icon] малюється перед текстом кольором тексту; [leading] для іншого вмісту (індикатор, коло з плюсом).
+ */
 @Composable
 internal fun PillButton(
     text: String,
@@ -151,7 +170,10 @@ internal fun PillButton(
     modifier: Modifier = Modifier,
     height: Dp = 28.dp,
     fontSize: TextUnit = 14.sp,
-    leading: (@Composable () -> Unit)? = null,
+    icon: DrawableResource? = null,
+    leading: (@Composable () -> Unit)? = icon?.let { res ->
+        { Icon(painterResource(res), contentDescription = null, tint = textColor, modifier = Modifier.size(fontSize.value.dp * 1.15f)) }
+    },
 ) {
     Row(
         modifier = modifier
@@ -170,11 +192,60 @@ internal fun PillButton(
     }
 }
 
+/**
+ * Кругла червона кнопка з кошиком: видалення, яке впізнається без підпису й займає мало місця в ряду кнопок.
+ * [description] читає екранний диктор.
+ */
+@Composable
+internal fun DeleteIconButton(enabled: Boolean, onClick: () -> Unit, description: String, size: Dp = 40.dp) =
+    RoundIconButton(Res.drawable.ic_delete, description, DangerFill, DangerText, enabled, onClick, size)
+
+/**
+ * Кругла кнопка з іконкою без підпису (видалення, редагування). Сам кружок [size], а область натискання
+ * не менша за 48 dp, як вимагають Material і HIG; [description] читає екранний диктор.
+ */
+@Composable
+internal fun RoundIconButton(
+    icon: DrawableResource,
+    description: String,
+    fill: Brush,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    size: Dp = 40.dp,
+) {
+    Box(
+        modifier = Modifier
+            .size(maxOf(size, MinTouchTarget))
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .alpha(if (enabled) 1f else 0.5f)
+                .outerShadow(CircleShape, DropShadow)
+                .clip(CircleShape)
+                .background(fill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
+        }
+    }
+}
+
+/** Мінімальна область натискання за Material і HIG. */
+internal val MinTouchTarget = 48.dp
+
 @Composable
 internal fun RoadmapCard(
     roadmap: RoadmapSummaryDto,
     palette: GoalLabPalette,
     busy: Boolean,
+    // Пройдений час дерева; поки його нема, прогрес рахується за вузлами
+    time: TimeProgress? = null,
     // Кнопка праворуч від рядка "Beginner | 5 Hours Per Week" (Publish для активних дерев)
     detailsAction: (@Composable (enabled: Boolean) -> Unit)? = null,
     actions: @Composable RowScope.(enabled: Boolean) -> Unit,
@@ -188,12 +259,12 @@ internal fun RoadmapCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = roadmap.progressLabel(),
+                text = roadmap.progressLabel(time),
                 style = goalLabTextStyle(palette.cardText, 14.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            ProgressLine(roadmap.progress(), Modifier.padding(top = 14.dp).fillMaxWidth())
+            ProgressLine(roadmap.progress(time), Modifier.padding(top = 14.dp).fillMaxWidth())
             Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = roadmap.detailsLabel(),

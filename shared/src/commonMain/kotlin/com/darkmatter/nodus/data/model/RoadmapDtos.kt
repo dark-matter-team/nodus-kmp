@@ -75,6 +75,8 @@ data class PublishRoadmapRequest(
  * Елемент GET /api/roadmaps: дерева поточного користувача.
  * [hoursPerWeek] замінює [timeCommitment]: бекенд прибирає старе поле разом з асинхронною
  * генерацією (KNU-89), тому обидва необов'язкові й список не ламається ні до, ні після.
+ * [clonedFromId]: публічне дерево, з якого зроблено цю копію (Roadmap.ClonedFromId на бекенді). У відповіді
+ * його поки нема, бекенду запропоновано додати; до того каталог знає лише копії, зроблені за цю сесію.
  */
 @Serializable
 data class RoadmapSummaryDto(
@@ -87,6 +89,7 @@ data class RoadmapSummaryDto(
     val totalNodesCount: Int,
     val completedNodesCount: Int,
     val isPublic: Boolean,
+    val clonedFromId: String? = null,
 )
 
 /** Дерево з усіма вузлами: GET /api/roadmaps/{id}. */

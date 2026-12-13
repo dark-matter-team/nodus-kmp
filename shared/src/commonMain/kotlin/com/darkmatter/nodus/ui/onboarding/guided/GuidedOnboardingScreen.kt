@@ -52,7 +52,7 @@ import com.darkmatter.nodus.data.model.NodeDto
 import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.data.model.RoadmapFullDto
 import com.darkmatter.nodus.ui.onboarding.CompactSizes
-import com.darkmatter.nodus.ui.onboarding.ExpandedSizes
+import com.darkmatter.nodus.ui.onboarding.expandedSizesFor
 import com.darkmatter.nodus.ui.onboarding.NextButton
 import com.darkmatter.nodus.ui.onboarding.OnboardingSizes
 import com.darkmatter.nodus.ui.onboarding.PageDots
@@ -61,8 +61,10 @@ import com.darkmatter.nodus.ui.onboarding.onboardingTextStyle
 import com.darkmatter.nodus.ui.screens.goallab.GlassCard
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
+import com.darkmatter.nodus.ui.screens.goallab.TimeProgress
 import com.darkmatter.nodus.ui.screens.goallab.ProgressLine
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
+import com.darkmatter.nodus.ui.screens.goallab.timeProgress
 import com.darkmatter.nodus.ui.screens.roadmap.ChecklistBox
 import com.darkmatter.nodus.ui.screens.roadmap.PanelMuted
 import com.darkmatter.nodus.ui.screens.roadmap.PanelText
@@ -126,7 +128,7 @@ fun GuidedOnboardingScreen(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             // Як в інформаційному онбордингу: десктопний макет для широких вікон, мобільний для решти
             val expanded = maxWidth >= 600.dp && maxWidth > maxHeight
-            val sizes = if (expanded) ExpandedSizes else CompactSizes
+            val sizes = if (expanded) expandedSizesFor(maxWidth, maxHeight) else CompactSizes
             Column(Modifier.fillMaxSize().padding(horizontal = if (expanded) 48.dp else 16.dp)) {
                 Spacer(Modifier.height(if (expanded) 40.dp else 32.dp))
                 StepHeader(step, Steps.getValue(step), sizes)
@@ -255,10 +257,12 @@ private fun TreeStep(
 @Composable
 private fun ProgressStep(roadmap: RoadmapFullDto, expanded: Boolean, checklist: @Composable (Modifier, Boolean) -> Unit) {
     val progress = roadmap.treeProgress()
+    // Відсоток за пройденим часом, як у Goal Lab; лічильники вузлів окремо
+    val time = roadmap.nodes.timeProgress()
     if (expanded) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                TreeProgressCard(progress)
+                TreeProgressCard(progress, time)
                 StarStatesCard()
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -270,7 +274,7 @@ private fun ProgressStep(roadmap: RoadmapFullDto, expanded: Boolean, checklist: 
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            TreeProgressCard(progress)
+            TreeProgressCard(progress, time)
             StarStatesCard()
             checklist(Modifier.fillMaxWidth(), true)
         }
@@ -278,15 +282,15 @@ private fun ProgressStep(roadmap: RoadmapFullDto, expanded: Boolean, checklist: 
 }
 
 @Composable
-private fun TreeProgressCard(progress: TreeProgress) {
+private fun TreeProgressCard(progress: TreeProgress, time: TimeProgress) {
     GuidedCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Tree Progress", style = goalLabTextStyle(CardTitle, 24.sp), modifier = Modifier.weight(1f))
             Text("${progress.done} of ${progress.total} nodes", style = goalLabTextStyle(PanelTitle, 14.sp, FontWeight.Medium))
         }
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProgressLine(progress.percent / 100f, Modifier.weight(1f))
-            Text("${progress.percent}%", style = goalLabTextStyle(PanelTitle, 14.sp), modifier = Modifier.padding(start = 12.dp))
+            ProgressLine(time.fraction, Modifier.weight(1f))
+            Text("${time.percent}%", style = goalLabTextStyle(PanelTitle, 14.sp), modifier = Modifier.padding(start = 12.dp))
         }
         Text(
             text = "${progress.done} done • ${progress.active} active • ${progress.locked} locked",

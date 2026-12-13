@@ -236,12 +236,15 @@ internal fun GenerationDto.toFinalState(): GenerationUiState = when (status) {
     else -> GenerationUiState.Failed(error?.takeIf { it.isNotBlank() } ?: GENERIC_FAILURE)
 }
 
-/** Помилка запуску: 409 (вже є активна генерація) і 429 (ліміт запусків) отримують окремі повідомлення. */
+/**
+ * Помилка запуску: 409 (вже є активна генерація) має окреме повідомлення. На 429 бекенд пояснює, який ліміт
+ * спрацював (кілька запусків поспіль чи денний ліміт "Try again tomorrow"), тож показуємо його текст.
+ */
 internal suspend fun ApiResult.Error.toStartFailure(): GenerationUiState.Failed =
     GenerationUiState.Failed(
         when {
             kind == ErrorKind.Client && code == 409 -> ALREADY_GENERATING
-            code == 429 -> TOO_MANY_REQUESTS
+            code == 429 -> message?.takeIf { it.isNotBlank() } ?: TOO_MANY_REQUESTS
             else -> userMessage()
         },
     )

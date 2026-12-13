@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,9 +43,14 @@ import com.darkmatter.nodus.data.model.NodeResourceDto
 import com.darkmatter.nodus.data.model.NodeStatus
 import com.darkmatter.nodus.ui.screens.goallab.GlassCard
 import com.darkmatter.nodus.ui.screens.goallab.GoalLabPalette
+import com.darkmatter.nodus.ui.screens.goallab.DeleteIconButton
 import com.darkmatter.nodus.ui.screens.goallab.PillButton
+import com.darkmatter.nodus.ui.screens.goallab.RoundIconButton
 import com.darkmatter.nodus.ui.screens.goallab.goalLabTextStyle
 import com.darkmatter.nodus.ui.theme.LocalThemeState
+import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_add
+import nodus.shared.generated.resources.ic_edit
 
 // Панель "Node Checklist" з макета "Desktop Onboarding 2 D": скляна картка, фіолетові заголовки,
 // квадратні чекбокси. Опису, часу й ресурсів у макеті немає, вони в тому ж стилі
@@ -89,17 +97,36 @@ internal fun NodeSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Node Checklist",
-                        style = goalLabTextStyle(ink.title, 28.sp),
+                        style = goalLabTextStyle(ink.title, 24.sp),
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (onClose != null) {
-                        Text(
-                            text = "✕",
-                            style = goalLabTextStyle(ink.title, 22.sp),
-                            modifier = Modifier.clip(CheckboxShape).clickable(onClick = onClose).padding(8.dp),
+                    // Другорядні дії іконками в заголовку: місце в картці лишається чеклисту
+                    if (node != null) {
+                        RoundIconButton(
+                            icon = Res.drawable.ic_edit,
+                            description = "Edit node",
+                            fill = SolidColor(GoalLabPalette.Dark.pillFill),
+                            tint = GoalLabPalette.Dark.pillText,
+                            enabled = true,
+                            onClick = { onEdit(node.id) },
+                            size = 36.dp,
                         )
+                        DeleteIconButton(enabled = true, onClick = { onDelete(node.id) }, description = "Delete node", size = 36.dp)
+                    }
+                    if (onClose != null) {
+                        // 48 dp: мінімальна область натискання за Material і HIG, хоча сам хрестик менший
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CheckboxShape)
+                                .clickable(onClickLabel = "Close", onClick = onClose)
+                                .semantics { contentDescription = "Close" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("✕", style = goalLabTextStyle(ink.title, 22.sp))
+                        }
                     }
                 }
                 if (node == null) {
@@ -109,12 +136,7 @@ internal fun NodeSheet(
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 } else {
-                    NodeDetails(node, onToggleItem, pendingItemIds, Modifier.weight(1f, fill = false))
-                    NodeActions(
-                        onAddAfter = { onAddAfter(node.id) },
-                        onEdit = { onEdit(node.id) },
-                        onDelete = { onDelete(node.id) },
-                    )
+                    NodeDetails(node, onToggleItem, { onAddAfter(node.id) }, pendingItemIds, Modifier.weight(1f, fill = false))
                     if (node.status == NodeStatus.Available) {
                         CompleteButton(
                             enabled = node.canComplete() && pendingItemIds.isEmpty() && !completing,
@@ -132,6 +154,7 @@ internal fun NodeSheet(
 private fun NodeDetails(
     node: NodeDto,
     onToggleItem: (String) -> Unit,
+    onAddAfter: () -> Unit,
     pendingItemIds: Set<String>,
     modifier: Modifier = Modifier,
 ) {
@@ -164,6 +187,18 @@ private fun NodeDetails(
             SectionTitle("Resources")
             node.resources.forEach { ResourceRow(it) }
         }
+        // Новий крок після цього вузла: у кінці вмісту картки, не забирає місця в чеклиста
+        PillButton(
+            text = "ADD STEP AFTER",
+            fill = GoalLabPalette.Dark.accentFill,
+            textColor = GoalLabPalette.Dark.accentText,
+            enabled = true,
+            onClick = onAddAfter,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            height = 40.dp,
+            fontSize = 15.sp,
+            icon = Res.drawable.ic_add,
+        )
     }
 }
 
@@ -193,6 +228,7 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(CheckboxShape)
+            .heightIn(min = 48.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -205,25 +241,6 @@ private fun ChecklistRow(item: ChecklistItemDto, onClick: (() -> Unit)?) {
                 textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
             ),
         )
-    }
-}
-
-/** Дії з вузлом: новий крок після нього, редагування, видалення (світлі пігулки, як Archive і Delete у Goal Lab). */
-@Composable
-private fun NodeActions(onAddAfter: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("+ STEP AFTER" to onAddAfter, "EDIT" to onEdit, "DELETE" to onDelete).forEach { (text, onClick) ->
-            PillButton(
-                text = text,
-                fill = SolidColor(GoalLabPalette.Dark.pillFill),
-                textColor = GoalLabPalette.Dark.pillText,
-                enabled = true,
-                onClick = onClick,
-                modifier = Modifier.weight(if (text.startsWith("+")) 1.4f else 1f),
-                height = 32.dp,
-                fontSize = 14.sp,
-            )
-        }
     }
 }
 

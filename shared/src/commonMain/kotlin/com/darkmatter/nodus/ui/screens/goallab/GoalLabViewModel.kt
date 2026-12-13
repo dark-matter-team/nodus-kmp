@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 sealed interface GoalLabUiState {
     data object Loading : GoalLabUiState
@@ -24,6 +27,8 @@ sealed interface GoalLabUiState {
      * [busyIds]: дерева, для яких зараз іде архівування чи видалення (їхні кнопки вимкнені).
      * [actionError]: текст помилки дії для снекбара, після показу скидається.
      * [publish]: відкритий діалог публікації. [notice]: повідомлення про успіх для снекбара.
+     * [times]: пройдений час дерев (дочитується окремо, бо в списку дерев годин вузлів нема).
+     * [archivedId]: щойно заархівоване дерево, для снекбара з Undo; після показу скидається.
      */
     data class Content(
         val roadmaps: List<RoadmapSummaryDto>,
@@ -32,6 +37,8 @@ sealed interface GoalLabUiState {
         val actionError: String? = null,
         val publish: PublishState? = null,
         val notice: String? = null,
+        val times: Map<String, TimeProgress> = emptyMap(),
+        val archivedId: String? = null,
     ) : GoalLabUiState {
         // Active Trees показує і завершені: в архіві лише те, що користувач прибрав сам
         val activeRoadmaps: List<RoadmapSummaryDto> get() = roadmaps.filter { it.status != RoadmapStatus.Archived }
@@ -76,9 +83,12 @@ class GoalLabViewModel(
         if (_uiState.value !is GoalLabUiState.Content) _uiState.value = GoalLabUiState.Loading
         loadJob = viewModelScope.launch {
             when (val result = repository.getMyRoadmaps()) {
-                is ApiResult.Success -> _uiState.update { state ->
-                    (state as? GoalLabUiState.Content)?.copy(roadmaps = result.data)
-                        ?: GoalLabUiState.Content(result.data)
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        (state as? GoalLabUiState.Content)?.copy(roadmaps = result.data)
+                            ?: GoalLabUiState.Content(result.data)
+                    }
+                    loadTimes(result.data.map { it.id })
                 }
                 is ApiResult.Error -> if (_uiState.value !is GoalLabUiState.Content) {
                     _uiState.value = GoalLabUiState.Error(result.userMessage())
@@ -89,7 +99,12 @@ class GoalLabViewModel(
 
     fun onToggleArchive() = updateContent { it.copy(archiveExpanded = !it.archiveExpanded) }
 
-    fun archive(id: String) = changeStatus(id, RoadmapStatus.Archived)
+    /** Архівування можна скасувати: снекбар показує "Undo", яке повертає дерево ([restore]). */
+    fun archive(id: String) = runAction(id, request = { repository.updateRoadmapStatus(id, RoadmapStatus.Archived) }) {
+        it.withStatus(id, RoadmapStatus.Archived).copy(archivedId = id)
+    }
+
+    fun onArchivedShown() = updateContent { it.copy(archivedId = null) }
 
     /** Повернення з архіву: бекенд дозволяє лише Active (Completed ставиться тільки завершенням вузла). */
     fun restore(id: String) = changeStatus(id, RoadmapStatus.Active)
@@ -126,6 +141,23 @@ class GoalLabViewModel(
 
     fun onNoticeShown() = updateContent { it.copy(notice = null) }
 
+    /**
+     * Пройдений час кожного дерева з його вузлів (GET /api/roadmaps/{id}), не більше [TIME_REQUESTS] запитів
+     * одночасно. Дерево, яке не завантажилось, лишається з прогресом за вузлами.
+     */
+    private suspend fun loadTimes(ids: List<String>) = coroutineScope {
+        val limit = Semaphore(TIME_REQUESTS)
+        ids.forEach { id ->
+            launch {
+                val result = limit.withPermit { repository.getRoadmap(id) }
+                if (result is ApiResult.Success) {
+                    val time = result.data.nodes.timeProgress()
+                    updateContent { it.copy(times = it.times + (id to time)) }
+                }
+            }
+        }
+    }
+
     private fun changeStatus(id: String, status: RoadmapStatus) =
         runAction(id, request = { repository.updateRoadmapStatus(id, status) }) { it.withStatus(id, status) }
 
@@ -149,5 +181,9 @@ class GoalLabViewModel(
 
     private fun updateContent(transform: (GoalLabUiState.Content) -> GoalLabUiState.Content) {
         _uiState.update { state -> if (state is GoalLabUiState.Content) transform(state) else state }
+    }
+
+    private companion object {
+        const val TIME_REQUESTS = 4
     }
 }

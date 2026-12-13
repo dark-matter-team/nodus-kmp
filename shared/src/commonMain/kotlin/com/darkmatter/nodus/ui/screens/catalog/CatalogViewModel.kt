@@ -30,13 +30,12 @@ sealed interface CatalogUiState {
 
     /**
      * [searching]: новий пошук ще йде, старий список лишається на екрані.
-     * [ownIds]: дерева самого користувача (публічне дерево має той самий id, що й дерево автора),
-     * їх не клонують, а відкривають.
+     * [space]: що з каталогу вже є в просторі користувача (свої дерева й копії), їх не клонують, а відкривають.
      */
     data class Content(
         val roadmaps: List<PublicRoadmapSummaryDto>,
         val searching: Boolean = false,
-        val ownIds: Set<String> = emptySet(),
+        val space: MySpace = MySpace.Empty,
     ) : CatalogUiState
 }
 
@@ -83,6 +82,9 @@ class CatalogViewModel(
     private val retries = MutableStateFlow(0)
     private var previewJob: Job? = null
 
+    // Копії, зроблені за цю сесію (id публічного дерева -> id копії): бекенд поки не віддає clonedFromId
+    private val sessionCopies = mutableMapOf<String, String>()
+
     init {
         viewModelScope.launch {
             _query
@@ -98,6 +100,15 @@ class CatalogViewModel(
 
     fun onQueryChange(value: String) {
         _query.value = value
+    }
+
+    /**
+     * Повернення на вкладку: стрічка й свої дерева перечитуються, бо дерево могли щойно опублікувати,
+     * зняти чи видалити в Goal Lab. Старий список лишається на екрані, поки йде запит. Під час першого
+     * завантаження нічого не робить: воно вже йде.
+     */
+    fun refresh() {
+        if (_uiState.value !is CatalogUiState.Loading) retries.update { it + 1 }
     }
 
     fun retry() {
@@ -128,13 +139,31 @@ class CatalogViewModel(
         _preview.value = PreviewUiState.None
     }
 
-    /** Одне клонування за раз: повторний тап не створить другу копію. */
+    /**
+     * Одне клонування за раз: повторний тап не створить другу копію. Якщо копія цього дерева вже є,
+     * відкривається вона, а не робиться ще одна.
+     */
     fun cloneRoadmap(id: String) {
         if (_clone.value.cloningId != null) return
+        val existing = (_uiState.value as? CatalogUiState.Content)?.space?.target(id)
+        if (existing != null) {
+            _clone.update { it.copy(clonedRoadmapId = existing) }
+            return
+        }
         _clone.update { it.copy(cloningId = id) }
         viewModelScope.launch {
             when (val result = repository.clonePublicRoadmap(id)) {
-                is ApiResult.Success -> _clone.update { it.copy(cloningId = null, clonedRoadmapId = result.data) }
+                is ApiResult.Success -> {
+                    sessionCopies[id] = result.data
+                    _uiState.update { state ->
+                        if (state is CatalogUiState.Content) {
+                            state.copy(space = MySpace(state.space.ownIds + result.data, state.space.copies + (id to result.data)))
+                        } else {
+                            state
+                        }
+                    }
+                    _clone.update { it.copy(cloningId = null, clonedRoadmapId = result.data) }
+                }
                 is ApiResult.Error -> {
                     val message = result.userMessage()
                     _clone.update { it.copy(cloningId = null, error = message) }
@@ -154,9 +183,9 @@ class CatalogViewModel(
         // не завантажився, лишаються кнопки "Clone": бекенд дозволяє клонувати й своє дерево
         val mine = async { repository.getMyRoadmaps() }
         val result = repository.getPublicRoadmaps(search = query.takeIf { it.isNotEmpty() })
-        val ownIds = (mine.await() as? ApiResult.Success)?.data.orEmpty().mapTo(HashSet()) { it.id }
+        val space = mySpace((mine.await() as? ApiResult.Success)?.data.orEmpty(), sessionCopies)
         _uiState.value = when (result) {
-            is ApiResult.Success -> CatalogUiState.Content(result.data, ownIds = ownIds)
+            is ApiResult.Success -> CatalogUiState.Content(result.data, space = space)
             is ApiResult.Error -> CatalogUiState.Error(result.userMessage())
         }
     }

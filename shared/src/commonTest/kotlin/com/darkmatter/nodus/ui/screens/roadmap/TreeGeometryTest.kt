@@ -25,7 +25,7 @@ class TreeGeometryTest {
         positionY = y,
     )
 
-    // Як розставляє бекенд: рівень × 280, рядок × 160
+    // Сітка бекенда (рівень × 280, рядок × 160) лише задає порядок братів; позиції рахує constellationLayout
     private val tree = listOf(
         node("root", null, 0.0, 80.0),
         node("a", "root", 280.0, 0.0),
@@ -34,10 +34,16 @@ class TreeGeometryTest {
     )
 
     @Test
-    fun positionsAreScaledFromDpToPixels() {
+    fun constellationIsScaledFromDpToPixels() {
         val geometry = TreeGeometry(tree, unit = 2f)
+        val root = geometry.positionOf(tree[0])
 
-        assertEquals(Offset(560f, 320f), geometry.positionOf(tree[2]))
+        // Діти кореня (по 1 год) на відстані найкоротшої лінії, нижче за корінь; сирота окремим сузір'ям
+        listOf(tree[1], tree[2]).forEach { child ->
+            assertEquals(MIN_EDGE * 2f, (geometry.positionOf(child) - root).getDistance(), absoluteTolerance = 0.01f)
+            assertTrue(geometry.positionOf(child).y > root.y)
+        }
+        assertTrue(geometry.positionOf(tree[3]).x != root.x)
     }
 
     @Test
@@ -48,19 +54,26 @@ class TreeGeometryTest {
     }
 
     @Test
-    fun boundsCoverAllNodesWithMargin() {
-        val bounds = TreeGeometry(tree, unit = 1f).bounds(margin = 10f)
+    fun boundsCoverAllStarsAndLabelsWithMargin() {
+        val geometry = TreeGeometry(tree, unit = 1f)
+        val bounds = geometry.bounds(margin = 10f)!!
 
-        assertEquals(Rect(-10f, -10f, 570f, 170f), bounds)
+        tree.forEach { node ->
+            val center = geometry.positionOf(node)
+            assertTrue(bounds.contains(center + Offset(0f, LAYOUT_STAR_HALF + 9f)))
+            assertTrue(bounds.contains(geometry.labelTopLeft(node)))
+        }
         assertNull(TreeGeometry(emptyList(), unit = 1f).bounds(margin = 10f))
     }
 
     @Test
     fun tapHitsStarOrItsLabel() {
         val geometry = TreeGeometry(tree, unit = 1f)
+        val a = tree[1]
 
-        assertEquals("a", geometry.nodeAt(Offset(290f, 30f), halfWidth = 50f, above = 20f, below = 60f)?.id)
-        assertNull(geometry.nodeAt(Offset(140f, 40f), halfWidth = 50f, above = 20f, below = 60f))
+        assertEquals("a", geometry.nodeAt(geometry.positionOf(a))?.id)
+        assertEquals("a", geometry.nodeAt(geometry.labelTopLeft(a) + Offset(2f, 2f))?.id)
+        assertNull(geometry.nodeAt(Offset(-5000f, -5000f)))
     }
 
     @Test
@@ -73,6 +86,18 @@ class TreeGeometryTest {
 
         val big = CanvasTransform.fit(bounds, Size(5000f, 5000f), minScale = 0.3f, maxScale = 1.2f)
         assertEquals(1.2f, big.scale)
+    }
+
+    @Test
+    fun wideTreeOnNarrowScreenOpensWithTheRootInTheMiddle() {
+        val bounds = Rect(0f, 0f, 1200f, 400f)
+
+        val phone = CanvasTransform.fit(bounds, Size(400f, 800f), minScale = 0.7f, maxScale = 1.2f, rootX = 600f)
+
+        // Корінь по центру екрана, а коли він біля краю дерева, екран не виходить за це дерево
+        assertEquals(200f, 600f * phone.scale + phone.offset.x)
+        val nearEdge = CanvasTransform.fit(bounds, Size(400f, 800f), minScale = 0.7f, maxScale = 1.2f, rootX = 50f)
+        assertEquals(0f, bounds.left * nearEdge.scale + nearEdge.offset.x)
     }
 
     @Test

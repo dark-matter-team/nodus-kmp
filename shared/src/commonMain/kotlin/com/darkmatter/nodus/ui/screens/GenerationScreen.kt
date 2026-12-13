@@ -32,7 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.darkmatter.nodus.data.model.GenerationStatus
 import com.darkmatter.nodus.data.model.KnowledgeLevel
 import com.darkmatter.nodus.ui.onboarding.CompactSizes
-import com.darkmatter.nodus.ui.onboarding.ExpandedSizes
+import com.darkmatter.nodus.ui.onboarding.expandedSizesFor
 import com.darkmatter.nodus.ui.onboarding.OnboardingSizes
 import com.darkmatter.nodus.ui.onboarding.PageDots
 import com.darkmatter.nodus.ui.onboarding.onboardingTextStyle
@@ -78,7 +78,7 @@ fun GenerationScreen(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             // Як в онбордингу: десктопний макет для широких вікон, мобільний для решти
             val expanded = maxWidth >= 600.dp && maxWidth > maxHeight
-            val sizes = if (expanded) ExpandedSizes else CompactSizes
+            val sizes = if (expanded) expandedSizesFor(maxWidth, maxHeight) else CompactSizes
             Column(Modifier.fillMaxSize().padding(horizontal = if (expanded) 48.dp else 16.dp)) {
                 Spacer(Modifier.height(if (expanded) 40.dp else 32.dp))
                 GoalHeader(guided, palette, sizes)

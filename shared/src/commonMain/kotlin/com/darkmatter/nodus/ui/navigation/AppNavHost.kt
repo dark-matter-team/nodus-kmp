@@ -3,9 +3,11 @@ package com.darkmatter.nodus.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.darkmatter.nodus.core.di.AppContainer
@@ -26,6 +28,8 @@ import com.darkmatter.nodus.ui.screens.roadmap.RoadmapScreen
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import com.darkmatter.nodus.ui.shell.AppShell
+import com.darkmatter.nodus.ui.theme.LocalThemeState
+import com.darkmatter.nodus.ui.theme.SystemBarsAppearance
 
 @Composable
 fun AppNavHost(
@@ -55,6 +59,12 @@ fun AppNavHost(
                 navController.navigateToLogin()
             }
     }
+
+    // Іконки статус-бара під фон поточного екрана: застосунок і дерево йдуть за темою,
+    // вхід та обидва онбординги завжди на темній "туманності"
+    val destination = navController.currentBackStackEntryAsState().value?.destination
+    val followsTheme = listOf(MainRoute::class, RoadmapRoute::class, GenerationRoute::class).any { destination?.hasRoute(it) == true }
+    SystemBarsAppearance(dark = !followsTheme || LocalThemeState.current.isDark)
 
     // Онбординг після входу пройдено, пропущено чи не потрібен (дерева вже є): більше не показуємо
     val finishGuided: () -> Unit = {

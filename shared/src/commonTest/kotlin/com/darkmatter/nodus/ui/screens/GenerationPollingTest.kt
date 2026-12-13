@@ -174,8 +174,16 @@ class GenerationPollingTest {
     }
 
     @Test
-    fun rateLimitOnStartGetsItsOwnMessage() = runTest {
-        val failure = ApiResult.Error(ErrorKind.Client, 429, "too many requests").toStartFailure()
+    fun rateLimitOnStartShowsTheBackendReason() = runTest {
+        val daily = "Daily generation limit reached (10 per day). Try again tomorrow."
+        val failure = ApiResult.Error(ErrorKind.Client, 429, daily).toStartFailure()
+
+        assertEquals(GenerationUiState.Failed(daily), failure)
+    }
+
+    @Test
+    fun rateLimitWithoutTextGetsTheFallbackMessage() = runTest {
+        val failure = ApiResult.Error(ErrorKind.Client, 429, null).toStartFailure()
 
         assertEquals(GenerationUiState.Failed(TOO_MANY_REQUESTS), failure)
     }

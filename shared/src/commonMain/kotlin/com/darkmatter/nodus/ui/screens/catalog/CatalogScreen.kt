@@ -60,6 +60,9 @@ import com.darkmatter.nodus.ui.theme.LocalThemeState
 import com.darkmatter.nodus.ui.theme.NebulaBackground
 import com.darkmatter.nodus.ui.theme.khandFontFamily
 import nodus.shared.generated.resources.Res
+import nodus.shared.generated.resources.ic_arrow_forward
+import nodus.shared.generated.resources.ic_copy
+import nodus.shared.generated.resources.ic_eye
 import nodus.shared.generated.resources.ic_search
 import org.jetbrains.compose.resources.painterResource
 
@@ -100,7 +103,9 @@ fun CatalogScreen(
     val isDark = LocalThemeState.current.isDark
     val palette = if (isDark) GoalLabPalette.Dark else GoalLabPalette.Light
     val snackbarHostState = remember { SnackbarHostState() }
-    val ownIds = (state as? CatalogUiState.Content)?.ownIds.orEmpty()
+    val space = (state as? CatalogUiState.Content)?.space ?: MySpace.Empty
+
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     // Копія вже в акаунті: одразу відкриваємо її на полотні, у Goal Lab вона теж з'явиться
     LaunchedEffect(clone.clonedRoadmapId) {
@@ -133,7 +138,7 @@ fun CatalogScreen(
                     state = preview,
                     palette = palette,
                     isDark = isDark,
-                    ownIds = ownIds,
+                    space = space,
                     cloningId = clone.cloningId,
                     onClone = viewModel::cloneRoadmap,
                     onOpen = onOpenRoadmap,
@@ -273,11 +278,11 @@ private fun Feed(
                                     roadmap = roadmap,
                                     palette = palette,
                                     selected = roadmap.id == selectedId,
-                                    own = roadmap.id in state.ownIds,
+                                    inSpace = state.space.state(roadmap.id),
                                     cloningId = cloningId,
                                     onView = { onView(roadmap.id) },
                                     onClone = { onClone(roadmap.id) },
-                                    onOpen = { onOpen(roadmap.id) },
+                                    onOpen = { state.space.target(roadmap.id)?.let(onOpen) },
                                 )
                             }
                         }
@@ -296,7 +301,7 @@ private fun PublicTreeCard(
     roadmap: PublicRoadmapSummaryDto,
     palette: GoalLabPalette,
     selected: Boolean,
-    own: Boolean,
+    inSpace: InSpace,
     cloningId: String?,
     onView: () -> Unit,
     onClone: () -> Unit,
@@ -328,12 +333,13 @@ private fun PublicTreeCard(
                 }
             }
             CloneButton(
-                text = if (own) "Open in my Space" else "Clone to my Space",
+                inSpace = inSpace,
+                upperCase = false,
                 palette = palette,
                 cloning = cloningId == roadmap.id,
-                enabled = own || cloningId == null,
-                onClick = if (own) onOpen else onClone,
-                height = 30.dp,
+                enabled = inSpace != InSpace.None || cloningId == null,
+                onClick = if (inSpace == InSpace.None) onClone else onOpen,
+                height = 40.dp,
                 fontSize = 14.sp,
             )
             PillButton(
@@ -341,9 +347,10 @@ private fun PublicTreeCard(
                 fill = SolidColor(palette.pillFill),
                 textColor = palette.pillText,
                 enabled = !selected,
+                icon = Res.drawable.ic_eye,
                 onClick = onView,
                 modifier = Modifier.fillMaxWidth(),
-                height = 30.dp,
+                height = 40.dp,
             )
         }
     }
@@ -355,7 +362,7 @@ private fun PreviewPanel(
     state: PreviewUiState,
     palette: GoalLabPalette,
     isDark: Boolean,
-    ownIds: Set<String>,
+    space: MySpace,
     cloningId: String?,
     onClone: (String) -> Unit,
     onOpen: (String) -> Unit,
@@ -382,10 +389,10 @@ private fun PreviewPanel(
                         roadmap = state.roadmap,
                         palette = palette,
                         isDark = isDark,
-                        own = state.roadmap.id in ownIds,
+                        inSpace = space.state(state.roadmap.id),
                         cloningId = cloningId,
                         onClone = { onClone(state.roadmap.id) },
-                        onOpen = { onOpen(state.roadmap.id) },
+                        onOpen = { space.target(state.roadmap.id)?.let(onOpen) },
                         onClose = onClose,
                     )
                 }
@@ -399,7 +406,7 @@ private fun PreviewContent(
     roadmap: PublicRoadmapFullDto,
     palette: GoalLabPalette,
     isDark: Boolean,
-    own: Boolean,
+    inSpace: InSpace,
     cloningId: String?,
     onClone: () -> Unit,
     onOpen: () -> Unit,
@@ -452,11 +459,12 @@ private fun PreviewContent(
             }
         }
         CloneButton(
-            text = if (own) "OPEN IN MY SPACE" else "CLONE TO MY SPACE",
+            inSpace = inSpace,
+            upperCase = true,
             palette = palette,
             cloning = cloningId == roadmap.id,
-            enabled = own || cloningId == null,
-            onClick = if (own) onOpen else onClone,
+            enabled = inSpace != InSpace.None || cloningId == null,
+            onClick = if (inSpace == InSpace.None) onClone else onOpen,
             height = 44.dp,
             fontSize = 20.sp,
         )
@@ -464,10 +472,14 @@ private fun PreviewContent(
     }
 }
 
-/** Фіолетова кнопка з макета; поки йде копіювання, на ній крутиться індикатор. */
+/**
+ * Фіолетова кнопка з макета: "Clone to my Space" з іконкою копіювання, а для дерева, що вже є в просторі,
+ * "Open in my Space" (своє) чи "Open my copy" (копія) зі стрілкою. Поки йде копіювання, крутиться індикатор.
+ */
 @Composable
 private fun CloneButton(
-    text: String,
+    inSpace: InSpace,
+    upperCase: Boolean,
     palette: GoalLabPalette,
     cloning: Boolean,
     enabled: Boolean,
@@ -476,7 +488,11 @@ private fun CloneButton(
     fontSize: TextUnit,
 ) {
     PillButton(
-        text = text,
+        text = when (inSpace) {
+            InSpace.None -> "Clone to my Space"
+            InSpace.Own -> "Open in my Space"
+            InSpace.Copy -> "Open my copy"
+        }.let { if (upperCase) it.uppercase() else it },
         fill = palette.accentFill,
         textColor = palette.accentText,
         enabled = enabled,
@@ -487,7 +503,8 @@ private fun CloneButton(
         leading = if (cloning) {
             { CircularProgressIndicator(Modifier.size(fontSize.value.dp), color = palette.accentText, strokeWidth = 2.dp) }
         } else {
-            null
+            val icon = if (inSpace == InSpace.None) Res.drawable.ic_copy else Res.drawable.ic_arrow_forward
+            { Icon(painterResource(icon), contentDescription = null, tint = palette.accentText, modifier = Modifier.size(fontSize.value.dp * 1.15f)) }
         },
     )
 }

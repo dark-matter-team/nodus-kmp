@@ -7,13 +7,29 @@ import com.darkmatter.nodus.data.model.NodeDto
 import kotlin.math.min
 
 /**
- * Геометрія полотна без Compose: координати вузлів бекенд уже розставив (рівень × 280,
- * рядок × 160, у dp), тут лише рамка дерева, вміщення у вікно, зум і влучання тапом.
- * Усі значення в пікселях; [unit] переводить координати бекенда (dp) у пікселі.
+ * Геометрія полотна без Compose: зірки й підписи "сузір'ям" (constellationLayout: довжина лінії за годинами вузла,
+ * без перетинів), рамка дерева, вміщення у вікно, зум і влучання тапом. Позиції з бекенда тут не потрібні:
+ * він і далі зберігає свою сітку, у якій рахують додавання й переміщення вузлів.
+ * Усі значення в пікселях; [unit] переводить dp у пікселі, [labelSizes] виміряні підписи в dp.
  */
-internal class TreeGeometry(private val nodes: List<NodeDto>, private val unit: Float) {
+internal class TreeGeometry(
+    private val nodes: List<NodeDto>,
+    private val unit: Float,
+    labelSizes: Map<String, Size> = emptyMap(),
+) {
 
-    fun positionOf(node: NodeDto): Offset = Offset(node.positionX.toFloat() * unit, node.positionY.toFloat() * unit)
+    private val layout = constellationLayout(nodes, labelSizes)
+
+    fun positionOf(node: NodeDto): Offset = (layout[node.id]?.center ?: Offset.Zero) * unit
+
+    /** Лівий верхній кут підпису вузла: підпис стоїть збоку, згори чи знизу від зірки, де його не перетинають лінії. */
+    fun labelTopLeft(node: NodeDto): Offset = (layout[node.id]?.label?.topLeft ?: Offset.Zero) * unit
+
+    private fun starRect(node: NodeDto): Rect = starBox(layout[node.id]?.center ?: Offset.Zero).scaled()
+
+    private fun labelRect(node: NodeDto): Rect = (layout[node.id]?.label ?: Rect.Zero).scaled()
+
+    private fun Rect.scaled() = Rect(left * unit, top * unit, right * unit, bottom * unit)
 
     /** Пари батько → дитина; вузол без батька або з батьком поза деревом ребра не має. */
     val edges: List<Pair<NodeDto, NodeDto>> = nodes.mapNotNull { child ->
@@ -21,25 +37,18 @@ internal class TreeGeometry(private val nodes: List<NodeDto>, private val unit: 
         parent?.let { it to child }
     }
 
-    /** Рамка навколо центрів вузлів, розширена на [margin] з кожного боку (під зірку й підпис). */
+    /** Горизонталь кореня (вузла без батька), щоб широке дерево відкривалося з кореня по центру. */
+    fun rootX(): Float? = nodes.firstOrNull { it.parentNodeId == null }?.let { positionOf(it).x }
+
+    /** Рамка навколо всіх зірок і підписів, розширена на [margin] з кожного боку. */
     fun bounds(margin: Float): Rect? {
         if (nodes.isEmpty()) return null
-        val points = nodes.map(::positionOf)
-        return Rect(
-            left = points.minOf { it.x } - margin,
-            top = points.minOf { it.y } - margin,
-            right = points.maxOf { it.x } + margin,
-            bottom = points.maxOf { it.y } + margin,
-        )
+        return nodes.flatMap { listOf(starRect(it), labelRect(it)) }.reduce(Rect::unionWith).inflate(margin)
     }
 
-    /** Вузол під точкою [contentPoint] (координати полотна): прямокутник зірки й підпису під нею. */
-    fun nodeAt(contentPoint: Offset, halfWidth: Float, above: Float, below: Float): NodeDto? =
-        nodes.firstOrNull { node ->
-            val center = positionOf(node)
-            contentPoint.x in (center.x - halfWidth)..(center.x + halfWidth) &&
-                contentPoint.y in (center.y - above)..(center.y + below)
-        }
+    /** Вузол під точкою [contentPoint] (координати полотна): його зірка або підпис. */
+    fun nodeAt(contentPoint: Offset): NodeDto? =
+        nodes.firstOrNull { starRect(it).contains(contentPoint) || labelRect(it).contains(contentPoint) }
 }
 
 /** Масштаб і зсув полотна: точка полотна p на екрані = p * scale + offset. */
@@ -71,20 +80,27 @@ internal data class CanvasTransform(val scale: Float, val offset: Offset) {
     companion object {
         /**
          * Початковий вигляд: дерево цілком у вікні й по центру, але не дрібніше за [minScale]
-         * і не більше за [maxScale]. Якщо на [minScale] дерево не вміщується (широке дерево
-         * на телефоні), воно прилягає до лівого чи верхнього краю: видно корінь, решту докручують.
+         * і не більше за [maxScale]. Якщо на [minScale] дерево не вміщується (велике дерево
+         * на телефоні), воно прилягає до верхнього краю, де корінь, а по горизонталі стає
+         * по центру кореня ([rootX], координата полотна), не виходячи за краї дерева; решту докручують.
          */
-        fun fit(bounds: Rect, viewport: Size, minScale: Float, maxScale: Float): CanvasTransform {
+        fun fit(bounds: Rect, viewport: Size, minScale: Float, maxScale: Float, rootX: Float? = null): CanvasTransform {
             val scale = min(viewport.width / bounds.width, viewport.height / bounds.height)
                 .coerceIn(minScale, maxScale)
-            fun axisOffset(start: Float, length: Float, viewportLength: Float): Float =
-                if (length * scale <= viewportLength) (viewportLength - length * scale) / 2f - start * scale
-                else -start * scale
-            val offset = Offset(
-                x = axisOffset(bounds.left, bounds.width, viewport.width),
-                y = axisOffset(bounds.top, bounds.height, viewport.height),
-            )
-            return CanvasTransform(scale, offset)
+            fun centered(start: Float, length: Float, viewportLength: Float): Float =
+                (viewportLength - length * scale) / 2f - start * scale
+            val x = when {
+                bounds.width * scale <= viewport.width -> centered(bounds.left, bounds.width, viewport.width)
+                rootX == null -> -bounds.left * scale
+                else -> (viewport.width / 2f - rootX * scale)
+                    .coerceIn(viewport.width - bounds.right * scale, -bounds.left * scale)
+            }
+            val y = if (bounds.height * scale <= viewport.height) {
+                centered(bounds.top, bounds.height, viewport.height)
+            } else {
+                -bounds.top * scale
+            }
+            return CanvasTransform(scale, Offset(x, y))
         }
     }
 }

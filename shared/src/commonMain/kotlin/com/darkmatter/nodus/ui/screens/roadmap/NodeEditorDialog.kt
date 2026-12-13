@@ -35,6 +35,8 @@ import com.darkmatter.nodus.data.model.NodeCategory
 import com.darkmatter.nodus.data.model.NodeDto
 import com.darkmatter.nodus.ui.screens.ActionFormButton
 import com.darkmatter.nodus.ui.screens.GoalFormDialog
+import com.darkmatter.nodus.ui.screens.GoalFormConfirmDialog
+import com.darkmatter.nodus.ui.screens.GoalFormDialogButtons
 import com.darkmatter.nodus.ui.screens.GoalFormDialogTitle
 import com.darkmatter.nodus.ui.screens.GoalFormError
 import com.darkmatter.nodus.ui.screens.GoalFormLabeled
@@ -183,7 +185,7 @@ internal fun NodeEditorDialog(
             )
         }
         editor.error?.let { GoalFormError(it, palette) }
-        DialogButtons(
+        GoalFormDialogButtons(
             palette = palette,
             confirm = if (node == null) "ADD" else "SAVE",
             busy = editor.saving,
@@ -196,36 +198,14 @@ internal fun NodeEditorDialog(
 /** Підтвердження видалення: діти вузла не зникають, а переходять до його батька. */
 @Composable
 internal fun DeleteNodeDialog(node: NodeDto, deleting: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    val palette = if (LocalThemeState.current.isDark) GoalFormPalette.Dark else GoalFormPalette.Light
-    GoalFormDialog(palette, onDismiss, dismissible = !deleting) {
-        GoalFormDialogTitle("DELETE NODE?", palette)
-        BasicText(
-            text = "\"${node.title}\" and its checklist will be deleted. The steps that come after it will move up to its place.",
-            style = khandTextStyle(palette.description, 17.sp).copy(lineHeight = 22.sp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        DialogButtons(palette, confirm = "DELETE", busy = deleting, onCancel = onDismiss, onConfirm = onDelete)
-    }
-}
-
-@Composable
-private fun DialogButtons(palette: GoalFormPalette, confirm: String, busy: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlineFormButton("CANCEL", palette, 20.sp, onCancel, Modifier.weight(1f).height(44.dp), enabled = !busy)
-        ActionFormButton(
-            text = confirm,
-            palette = palette,
-            fontSize = 20.sp,
-            enabled = !busy,
-            onClick = onConfirm,
-            modifier = Modifier.weight(1f).height(44.dp),
-            leading = if (busy) {
-                { CircularProgressIndicator(Modifier.size(18.dp), color = palette.actionText, strokeWidth = 2.dp) }
-            } else {
-                null
-            },
-        )
-    }
+    GoalFormConfirmDialog(
+        title = "DELETE NODE?",
+        text = "\"${node.title}\" and its checklist will be deleted. The steps that come after it will move up to its place.",
+        confirm = "DELETE",
+        onConfirm = onDelete,
+        onDismiss = onDismiss,
+        busy = deleting,
+    )
 }
 
 /** Поле вибору батька: тап відкриває список вузлів, що можуть бути батьком, і варіант "без батька". */
